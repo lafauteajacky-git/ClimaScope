@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from climate_monitor.models import AddressInput, AssetCharacteristics, PhysicalRiskAssessment
@@ -12,6 +12,10 @@ from .config import load_yaml
 @dataclass(slots=True)
 class AssessmentService:
     root_dir: Path
+    hazard_weights: dict[str, float] = field(init=False)
+    demo_data_path: Path = field(init=False)
+    geocoder: CompositeGeocoder = field(init=False)
+    assessment_provider: DemoAssessmentProvider = field(init=False)
 
     def __post_init__(self) -> None:
         scoring_config = load_yaml(self.root_dir / "config" / "scoring.yml")
@@ -44,4 +48,3 @@ class AssessmentService:
         if not ok or geocoded is None:
             raise ValueError(message)
         return self.assessment_provider.assess(geocoded, asset)
-
