@@ -1,0 +1,7 @@
+streamlit>=1.36
+pandas>=2.2
+plotly>=5.24
+pydantic>=2.8
+pydeck>=0.9
+PyYAML>=6.0
+requests>=2.32
