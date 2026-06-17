@@ -81,26 +81,23 @@ def render_hazard_card(hazard: HazardAssessment) -> None:
             f"<div style='margin-top:0.5rem;'><strong>Motif :</strong> "
             f"{hazard.data_unavailable_reason}</div>"
         )
-    st.markdown(
-        f"""
-        <div class="auria-kpi">
-            <div class="auria-kpi-title">{hazard.hazard_name}</div>
-            <div class="auria-kpi-score">{score_text}</div>
-            <div>
-                <span class="auria-pill">{hazard.qualitative_level}</span>
-                <span class="auria-pill">{hazard.confidence_score}/100 confiance</span>
-            </div>
-            <div style="margin-top:0.5rem;">
-                <strong>Statut :</strong> {hazard.data_status}
-                |
-                <strong>Disponibilite :</strong> {hazard.availability}
-            </div>
-            {source_details}
-            <div style="margin-top:0.5rem;">
-                <strong>Source :</strong> {hazard.source_metadata.source_name}
-            </div>
-            <div style="margin-top:0.5rem; font-size:0.92rem;">{hazard.explanation}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    card_html = (
+        '<div class="auria-kpi">'
+        f'<div class="auria-kpi-title">{hazard.hazard_name}</div>'
+        f'<div class="auria-kpi-score">{score_text}</div>'
+        "<div>"
+        f'<span class="auria-pill">{hazard.qualitative_level}</span>'
+        f'<span class="auria-pill">{hazard.confidence_score}/100 confiance</span>'
+        "</div>"
+        "<div style='margin-top:0.5rem;'>"
+        f"<strong>Statut :</strong> {hazard.data_status} | "
+        f"<strong>Disponibilite :</strong> {hazard.availability}"
+        "</div>"
+        f"{source_details}"
+        "<div style='margin-top:0.5rem;'>"
+        f"<strong>Source :</strong> {hazard.source_metadata.source_name}"
+        "</div>"
+        f"<div style='margin-top:0.5rem; font-size:0.92rem;'>{hazard.explanation}</div>"
+        "</div>"
     )
+    st.markdown(card_html, unsafe_allow_html=True)
