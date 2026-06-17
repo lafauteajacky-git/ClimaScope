@@ -1,0 +1,12 @@
+hazard_confidence_weights:
+  source_quality: 0.40
+  spatial_resolution: 0.25
+  component_completeness: 0.20
+  data_freshness: 0.15
+
+risk_confidence_weights:
+  hazard_confidence: 0.80
+  asset_data_completeness: 0.20
+
+base_hazard_confidence: 82
+missing_component_penalty: 10

@@ -1,0 +1,6 @@
+flood:
+  raw_dir: "data/raw/flood"
+  staging_dir: "data/staging/flood"
+  curated_dir: "data/curated/flood"
+  output_dir: "data/outputs/hazard_scores/hazard=flood"
+  fixture_input_path: "tests/fixtures/flood/flood_demo_source.geojson"

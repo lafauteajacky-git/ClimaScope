@@ -1,0 +1,63 @@
+metadata:
+  methodology_version: "FLOOD-MVP1-1.0.0"
+  config_version: "flood-config-1.0.0"
+
+component_weights:
+  frequency: 0.45
+  depth: 0.35
+  dynamics: 0.15
+  duration: 0.05
+
+scoring:
+  minimum_available_component_weight: 0.45
+  significant_threshold: 40
+
+confidence:
+  base_hazard_confidence: 82
+  missing_component_penalty: 10
+
+frequency_scores:
+  - name: frequent
+    return_period_min: 10
+    return_period_max: 30
+    score: 100
+  - name: medium
+    return_period_min: 100
+    return_period_max: 300
+    score: 65
+  - name: extreme
+    return_period_min: 1000
+    return_period_max: null
+    score: 30
+  - name: potential_envelope_only
+    return_period_min: null
+    return_period_max: null
+    score: 15
+
+depth_scores:
+  - min_m: 0.00
+    max_m: 0.20
+    score: 20
+  - min_m: 0.20
+    max_m: 0.50
+    score: 40
+  - min_m: 0.50
+    max_m: 1.00
+    score: 65
+  - min_m: 1.00
+    max_m: 2.00
+    score: 85
+  - min_m: 2.00
+    max_m: null
+    score: 100
+
+dynamics_scores:
+  slow: 25
+  medium: 60
+  fast: 100
+
+duration_scores:
+  less_than_6h: 15
+  between_6h_and_24h: 40
+  between_1d_and_3d: 70
+  more_than_3d: 100

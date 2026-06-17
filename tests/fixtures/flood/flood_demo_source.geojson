@@ -1,0 +1,244 @@
+{
+  "type": "FeatureCollection",
+  "name": "flood_demo_source",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "EPSG:4326"
+    }
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "spatial_id": "flood-75-runoff-001",
+        "department_code": "75",
+        "mechanism_code": "surface_runoff",
+        "return_period_years": 100,
+        "frequency_class": "medium",
+        "depth_min_m": 0.10,
+        "depth_max_m": 0.35,
+        "velocity_class": "slow",
+        "duration_class": "less_than_6h",
+        "water_type": "pluvial",
+        "source_hazard_class": "ruissellement modere",
+        "source_regulatory_zone": "demo_zone_75_a",
+        "source_name": "demo_data",
+        "source_date": "2026-06-17",
+        "source_resolution_m": 25,
+        "data_status": "simulee",
+        "coverage_status": "covered",
+        "applicable": true,
+        "available": true,
+        "official_hazard_class": "Zone de ruissellement moderee"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[2.30, 48.83], [2.34, 48.83], [2.34, 48.86], [2.30, 48.86], [2.30, 48.83]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "spatial_id": "flood-69-river-001",
+        "department_code": "69",
+        "mechanism_code": "river_overflow",
+        "return_period_years": 20,
+        "frequency_class": "frequent",
+        "depth_min_m": 0.70,
+        "depth_max_m": 1.40,
+        "velocity_class": "medium",
+        "duration_class": "between_1d_and_3d",
+        "water_type": "river",
+        "source_hazard_class": "inondation forte",
+        "source_regulatory_zone": "demo_zone_69_river",
+        "source_name": "demo_data",
+        "source_date": "2026-06-17",
+        "source_resolution_m": 10,
+        "data_status": "simulee",
+        "coverage_status": "covered",
+        "applicable": true,
+        "available": true,
+        "official_hazard_class": "Zone inondable forte"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[4.82, 45.74], [4.85, 45.74], [4.85, 45.76], [4.82, 45.76], [4.82, 45.74]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "spatial_id": "flood-69-runoff-001",
+        "department_code": "69",
+        "mechanism_code": "surface_runoff",
+        "return_period_years": 100,
+        "frequency_class": "medium",
+        "depth_min_m": 0.20,
+        "depth_max_m": 0.55,
+        "velocity_class": "medium",
+        "duration_class": "between_6h_and_24h",
+        "water_type": "pluvial",
+        "source_hazard_class": "ruissellement significatif",
+        "source_regulatory_zone": "demo_zone_69_runoff",
+        "source_name": "demo_data",
+        "source_date": "2026-06-17",
+        "source_resolution_m": 15,
+        "data_status": "simulee",
+        "coverage_status": "covered",
+        "applicable": true,
+        "available": true,
+        "official_hazard_class": "Ruissellement significatif"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[4.825, 45.742], [4.848, 45.742], [4.848, 45.755], [4.825, 45.755], [4.825, 45.742]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "spatial_id": "flood-31-runoff-001",
+        "department_code": "31",
+        "mechanism_code": "surface_runoff",
+        "return_period_years": 1000,
+        "frequency_class": "extreme",
+        "depth_min_m": 0.05,
+        "depth_max_m": 0.25,
+        "velocity_class": "medium",
+        "duration_class": "less_than_6h",
+        "water_type": "pluvial",
+        "source_hazard_class": "ruissellement faible",
+        "source_regulatory_zone": "demo_zone_31_runoff",
+        "source_name": "demo_data",
+        "source_date": "2026-06-17",
+        "source_resolution_m": 25,
+        "data_status": "simulee",
+        "coverage_status": "covered",
+        "applicable": true,
+        "available": true,
+        "official_hazard_class": "Ruissellement faible"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[1.40, 43.57], [1.44, 43.57], [1.44, 43.60], [1.40, 43.60], [1.40, 43.57]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "spatial_id": "flood-31-groundwater-001",
+        "department_code": "31",
+        "mechanism_code": "groundwater_rise",
+        "return_period_years": 300,
+        "frequency_class": "medium",
+        "depth_min_m": 0.00,
+        "depth_max_m": 0.20,
+        "velocity_class": "slow",
+        "duration_class": "more_than_3d",
+        "water_type": "groundwater",
+        "source_hazard_class": "nappe moderee",
+        "source_regulatory_zone": "demo_zone_31_groundwater",
+        "source_name": "demo_data",
+        "source_date": "2026-06-17",
+        "source_resolution_m": 50,
+        "data_status": "simulee",
+        "coverage_status": "covered",
+        "applicable": true,
+        "available": true,
+        "official_hazard_class": "Remontee de nappe moderee"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[1.405, 43.575], [1.435, 43.575], [1.435, 43.595], [1.405, 43.595], [1.405, 43.575]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "spatial_id": "flood-13-runoff-001",
+        "department_code": "13",
+        "mechanism_code": "surface_runoff",
+        "return_period_years": 100,
+        "frequency_class": "medium",
+        "depth_min_m": 0.10,
+        "depth_max_m": 0.40,
+        "velocity_class": "fast",
+        "duration_class": "less_than_6h",
+        "water_type": "pluvial",
+        "source_hazard_class": "ruissellement rapide",
+        "source_regulatory_zone": "demo_zone_13_runoff",
+        "source_name": "demo_data",
+        "source_date": "2026-06-17",
+        "source_resolution_m": 15,
+        "data_status": "simulee",
+        "coverage_status": "covered",
+        "applicable": true,
+        "available": true,
+        "official_hazard_class": "Ruissellement rapide"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[5.39, 43.22], [5.43, 43.22], [5.43, 43.25], [5.39, 43.25], [5.39, 43.22]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "spatial_id": "flood-17-river-001",
+        "department_code": "17",
+        "mechanism_code": "river_overflow",
+        "return_period_years": 20,
+        "frequency_class": "frequent",
+        "depth_min_m": 0.50,
+        "depth_max_m": 1.20,
+        "velocity_class": "medium",
+        "duration_class": "between_1d_and_3d",
+        "water_type": "estuarial",
+        "source_hazard_class": "inondation significative",
+        "source_regulatory_zone": "demo_zone_17_river",
+        "source_name": "demo_data",
+        "source_date": "2026-06-17",
+        "source_resolution_m": 10,
+        "data_status": "simulee",
+        "coverage_status": "covered",
+        "applicable": true,
+        "available": true,
+        "official_hazard_class": "Inondation significative"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-1.17, 46.15], [-1.14, 46.15], [-1.14, 46.17], [-1.17, 46.17], [-1.17, 46.15]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "spatial_id": "flood-17-groundwater-001",
+        "department_code": "17",
+        "mechanism_code": "groundwater_rise",
+        "return_period_years": 300,
+        "frequency_class": "medium",
+        "depth_min_m": 0.00,
+        "depth_max_m": 0.30,
+        "velocity_class": "slow",
+        "duration_class": "more_than_3d",
+        "water_type": "groundwater",
+        "source_hazard_class": "nappe secondaire",
+        "source_regulatory_zone": "demo_zone_17_groundwater",
+        "source_name": "demo_data",
+        "source_date": "2026-06-17",
+        "source_resolution_m": 50,
+        "data_status": "simulee",
+        "coverage_status": "covered",
+        "applicable": true,
+        "available": true,
+        "official_hazard_class": "Remontee de nappe secondaire"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-1.165, 46.152], [-1.145, 46.152], [-1.145, 46.168], [-1.165, 46.168], [-1.165, 46.152]]]
+      }
+    }
+  ]
+}

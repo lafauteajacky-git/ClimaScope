@@ -9,6 +9,7 @@ from climate_monitor.services.assessment import AssessmentService
 from climate_monitor.ui.charts import build_contribution_chart, build_risk_confidence_matrix
 from climate_monitor.ui.components import (
     apply_global_styles,
+    render_flood_detail_section,
     render_hazard_card,
     render_summary_banner,
     render_warning_box,
@@ -199,6 +200,13 @@ if mode == "real" and geocoded_address:
 
 if assessment:
     render_summary_banner(assessment)
+    flood_hazard = next(
+        (hazard for hazard in assessment.hazard_assessments if hazard.hazard_id == "flood"),
+        None,
+    )
+    if flood_hazard is not None:
+        st.subheader("Module Inondation")
+        render_flood_detail_section(flood_hazard)
 
     with st.expander("Details du geocodage"):
         st.write(f"Adresse normalisee : {assessment.address.normalized_address}")

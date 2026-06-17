@@ -1,0 +1,44 @@
+{
+  "version_id": "flood-demo-2026.06",
+  "methodology_version": "FLOOD-MVP1-1.0.0",
+  "data_version": "flood-demo-2026.06",
+  "config_version": "flood-config-1.0.0",
+  "generated_at": "2026-06-17T17:25:42.769641+00:00",
+  "sources_used": [
+    "demo_data"
+  ],
+  "entity_count": 8,
+  "crs": "{\"$schema\": \"https://proj.org/schemas/v0.7/projjson.schema.json\", \"type\": \"GeographicCRS\", \"name\": \"WGS 84\", \"datum_ensemble\": {\"name\": \"World Geodetic System 1984 ensemble\", \"members\": [{\"name\": \"World Geodetic System 1984 (Transit)\"}, {\"name\": \"World Geodetic System 1984 (G730)\"}, {\"name\": \"World Geodetic System 1984 (G873)\"}, {\"name\": \"World Geodetic System 1984 (G1150)\"}, {\"name\": \"World Geodetic System 1984 (G1674)\"}, {\"name\": \"World Geodetic System 1984 (G1762)\"}, {\"name\": \"World Geodetic System 1984 (G2139)\"}, {\"name\": \"World Geodetic System 1984 (G2296)\"}], \"ellipsoid\": {\"name\": \"WGS 84\", \"semi_major_axis\": 6378137, \"inverse_flattening\": 298.257223563}, \"accuracy\": \"2.0\", \"id\": {\"authority\": \"EPSG\", \"code\": 6326}}, \"coordinate_system\": {\"subtype\": \"ellipsoidal\", \"axis\": [{\"name\": \"Geodetic latitude\", \"abbreviation\": \"Lat\", \"direction\": \"north\", \"unit\": \"degree\"}, {\"name\": \"Geodetic longitude\", \"abbreviation\": \"Lon\", \"direction\": \"east\", \"unit\": \"degree\"}]}, \"scope\": \"Horizontal component of 3D system.\", \"area\": \"World.\", \"bbox\": {\"south_latitude\": -90, \"west_longitude\": -180, \"north_latitude\": 90, \"east_longitude\": 180}, \"id\": {\"authority\": \"EPSG\", \"code\": 4326}}",
+  "extent": [
+    -1.17,
+    43.22,
+    5.43,
+    48.86
+  ],
+  "quality_checks": {
+    "score_bounds_ok": true,
+    "no_missing_crs": true
+  },
+  "files": [
+    {
+      "path": "data\\outputs\\hazard_scores\\hazard=flood\\department=13\\part-000.parquet",
+      "checksum": "5a926ade7ee0ca600e0982832c39c28212c27b1b504fe7af1970c5873a9d6a06"
+    },
+    {
+      "path": "data\\outputs\\hazard_scores\\hazard=flood\\department=17\\part-000.parquet",
+      "checksum": "8bf41f9edd5c68ece36a057b0963b0a690da82f2d8a6217b8efdfc52f7cc7030"
+    },
+    {
+      "path": "data\\outputs\\hazard_scores\\hazard=flood\\department=31\\part-000.parquet",
+      "checksum": "9987df4b9c44443cb45c14574167f328e039ce8444a3fe9c3fe0e5a6a61185ad"
+    },
+    {
+      "path": "data\\outputs\\hazard_scores\\hazard=flood\\department=69\\part-000.parquet",
+      "checksum": "5cf5d6df16584618f8a190f8d8fb190427c40a9eb9c2bfeb51e604b0661f91a6"
+    },
+    {
+      "path": "data\\outputs\\hazard_scores\\hazard=flood\\department=75\\part-000.parquet",
+      "checksum": "97c01d7d210b64b40954cfbff1290ae70539185655eab084fcc72f477645bcfd"
+    }
+  ]
+}

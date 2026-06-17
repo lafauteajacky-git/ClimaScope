@@ -35,6 +35,7 @@ class HazardAssessment(BaseModel):
     source_exposure_reference: str | None = None
     data_unavailable_reason: str | None = None
     map_geometry: dict[str, Any] | None = None
+    details: dict[str, Any] | None = None
 
 
 class PhysicalRiskAssessment(BaseModel):

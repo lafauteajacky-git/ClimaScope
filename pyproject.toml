@@ -9,6 +9,7 @@ description = "MVP1 Streamlit app for physical climate risk exposure at asset le
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+  "duckdb>=1.5",
   "geopandas>=1.0",
   "pandas>=2.2",
   "plotly>=5.24",

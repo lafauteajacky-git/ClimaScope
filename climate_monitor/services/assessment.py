@@ -10,7 +10,7 @@ from climate_monitor.models import (
     HazardAssessment,
     PhysicalRiskAssessment,
 )
-from climate_monitor.providers import DemoAssessmentProvider
+from climate_monitor.providers import DemoAssessmentProvider, FloodSpatialHazardProvider
 from climate_monitor.providers.geocoding import (
     DemoGeocodingProvider,
     GeocodingError,
@@ -34,6 +34,7 @@ class AssessmentService:
     demo_geocoder: DemoGeocodingProvider = field(init=False)
     real_geocoder: IgnGeoplateformeGeocodingProvider | None = field(init=False)
     assessment_provider: DemoAssessmentProvider = field(init=False)
+    flood_provider: FloodSpatialHazardProvider = field(init=False)
     rga_provider: Rga2026Provider | None = field(init=False)
 
     def __post_init__(self) -> None:
@@ -53,6 +54,7 @@ class AssessmentService:
                 user_agent=self.settings.geocoding_user_agent,
             )
         self.assessment_provider = DemoAssessmentProvider(self.demo_data_path, self.hazard_weights)
+        self.flood_provider = FloodSpatialHazardProvider(self.root_dir)
         self.rga_provider = None
         if self.settings.enable_real_rga:
             self.rga_provider = Rga2026Provider(
@@ -104,7 +106,8 @@ class AssessmentService:
         if not ok or geocoded is None:
             raise ValueError(message)
         if mode == "demo":
-            return self.assessment_provider.assess(geocoded, asset)
+            base_assessment = self.assessment_provider.assess(geocoded, asset)
+            return self._apply_flood_override(base_assessment, geocoded, asset, mode="demo")
         return self._assess_real_mode(geocoded, asset)
 
     def _geocode_cached(self, address: str, mode: str):
@@ -163,11 +166,62 @@ class AssessmentService:
             summary_status=self._build_hybrid_summary(hazard_overrides),
             additional_missing_data=additional_missing_data,
         )
+        assessment = self._apply_flood_override(assessment, geocoded_address, asset, mode="real")
         assessment.methodology_note = (
             assessment.methodology_note
             + " En mode reel, le geocodage provient d'IGN Geoplateforme et le RGA "
             + "provient du zonage officiel Georisques 2026 lorsque la couche locale est disponible."
         )
+        return assessment
+
+    def _apply_flood_override(
+        self,
+        assessment: PhysicalRiskAssessment,
+        geocoded_address,
+        asset: AssetCharacteristics | None,
+        mode: str,
+    ) -> PhysicalRiskAssessment:
+        flood_hazard, flood_detail = self.flood_provider.assess(geocoded_address, asset)
+        updated_hazards = []
+        for hazard in assessment.hazard_assessments:
+            updated_hazards.append(flood_hazard if hazard.hazard_id == "flood" else hazard)
+
+        global_score, global_level = self.assessment_provider.engine.compute_global_score(
+            updated_hazards,
+            self.hazard_weights,
+        )
+        assessment.hazard_assessments = updated_hazards
+        assessment.global_score = global_score
+        assessment.global_level = global_level
+        assessment.data_status_counts = {
+            "reelle": sum(1 for hazard in updated_hazards if hazard.data_status == "reelle"),
+            "estimee": sum(1 for hazard in updated_hazards if hazard.data_status == "estimee"),
+            "simulee": sum(1 for hazard in updated_hazards if hazard.data_status == "simulee"),
+            "indisponible": sum(
+                1 for hazard in updated_hazards if hazard.availability == "indisponible"
+            ),
+        }
+        if flood_hazard.availability == "indisponible":
+            missing_reason = (
+                flood_hazard.data_unavailable_reason or "donnee Inondation indisponible"
+            )
+            assessment.missing_data = sorted(
+                set(assessment.missing_data + [missing_reason])
+            )
+        if flood_detail is not None:
+            if flood_detail.key_drivers:
+                assessment.top_risk_factors = list(dict.fromkeys(
+                    flood_detail.key_drivers + assessment.top_risk_factors
+                ))[:6]
+            if flood_detail.due_diligence_recommendations:
+                assessment.banking_impacts = list(dict.fromkeys(
+                    flood_detail.due_diligence_recommendations + assessment.banking_impacts
+                ))[:6]
+        if mode == "demo":
+            assessment.data_status_summary = (
+                "Analyse demo avec base spatiale Inondation simulee "
+                "et autres aleas de demonstration."
+            )
         return assessment
 
     def _build_hybrid_summary(self, hazard_overrides: dict[str, object]) -> str:

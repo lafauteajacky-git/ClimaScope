@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pandas as pd
 import streamlit as st
 
 from climate_monitor.models import HazardAssessment, PhysicalRiskAssessment
@@ -101,3 +102,76 @@ def render_hazard_card(hazard: HazardAssessment) -> None:
         "</div>"
     )
     st.markdown(card_html, unsafe_allow_html=True)
+
+
+def render_flood_detail_section(hazard: HazardAssessment) -> None:
+    details = hazard.details or {}
+    if hazard.hazard_id != "flood" or not details:
+        return
+
+    metric_cols = st.columns(4)
+    metric_cols[0].metric("Score Inondation", hazard.physical_risk_score or "Indisponible")
+    metric_cols[1].metric("Score d'alea", details.get("flood_hazard_score") or "Indisponible")
+    metric_cols[2].metric(
+        "Confiance",
+        details.get("risk_confidence_score") or hazard.confidence_score,
+    )
+    metric_cols[3].metric(
+        "Mecanisme dominant",
+        details.get("dominant_mechanism") or "Indisponible",
+    )
+
+    st.markdown(
+        f"**Formule** : score d'alea pre-calcule "
+        f"({details.get('flood_hazard_score', 'n/a')}) x multiplicateur de vulnerabilite "
+        f"({details.get('vulnerability_multiplier', 'n/a')}) = "
+        f"{hazard.physical_risk_score or 'Indisponible'}"
+    )
+    st.caption(
+        "Le score interne du demonstrateur ne constitue pas une classe reglementaire "
+        "et aucune fonction de dommage n'est appliquee."
+    )
+
+    mechanisms = details.get("mechanisms") or {}
+    if mechanisms:
+        rows = []
+        for mechanism_code, payload in mechanisms.items():
+            rows.append(
+                {
+                    "Mecanisme": mechanism_code,
+                    "Score": payload.get("hazard_score"),
+                    "Frequence": payload.get("frequency_score"),
+                    "Hauteur": payload.get("depth_score"),
+                    "Dynamique": payload.get("dynamics_score"),
+                    "Duree": payload.get("duration_score"),
+                    "Periode de retour": payload.get("return_period_years"),
+                    "Source": payload.get("source_name"),
+                    "Confiance": payload.get("confidence_score"),
+                    "Couverture": payload.get("coverage_status"),
+                }
+            )
+        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+
+    vulnerability_details = details.get("vulnerability_details") or {}
+    if vulnerability_details:
+        st.markdown("**Ajustement de vulnerabilite**")
+        for label, value in vulnerability_details.items():
+            if (
+                isinstance(value, (int, float))
+                and label not in {"base_multiplier", "final_multiplier"}
+            ):
+                st.markdown(f"- `{label}` : {value:+.2f}")
+            else:
+                st.markdown(f"- `{label}` : {value}")
+
+    recommendations = details.get("recommendations") or []
+    if recommendations:
+        st.markdown("**Due diligence recommandee**")
+        for item in recommendations:
+            st.markdown(f"- {item}")
+
+    limitations = details.get("limitations") or []
+    if limitations:
+        st.markdown("**Limites du module Inondation**")
+        for item in limitations:
+            st.markdown(f"- {item}")

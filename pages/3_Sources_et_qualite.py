@@ -41,7 +41,8 @@ st.markdown(
         <h3>Lecture recommande</h3>
         <p>Le demonstrateur combine maintenant un geocodage reel IGN,
         une chaine locale officielle RGA 2026 lorsque la couche preparee
-        est disponible, et cinq aleas encore simules pour conserver
+        est disponible, un module Inondation pre-calcule localement,
+        et quatre autres aleas encore simules pour conserver
         un parcours complet de demonstration.</p>
         <p>Le statut des donnees doit etre lu alea par alea.
         Une analyse hybride n'est pas une analyse integralement reelle.</p>

@@ -1,0 +1,9 @@
+source_priority:
+  - local_hydraulic_study
+  - ppri_hazard_map
+  - tri_hazard_map
+  - azi
+  - eaip
+  - national_model
+  - european_model
+  - demo_data

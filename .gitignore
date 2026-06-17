@@ -4,6 +4,8 @@ __pycache__/
 .ruff_cache/
 .venv/
 data/raw/
+data/staging/
+data/curated/
 data/processed/*
 !data/processed/.gitkeep
 tmp_rga_legend.png

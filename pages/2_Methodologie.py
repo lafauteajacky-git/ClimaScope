@@ -70,6 +70,22 @@ weights = scoring_config["hazard_weights"]
 st.json(weights)
 st.caption("Ces ponderations sont des hypotheses de demonstration pour le MVP1.")
 
+st.subheader("Module Inondation")
+st.markdown(
+    """
+    <div class="auria-card">
+        <p>Le module Inondation pre-calcule hors Streamlit trois mecanismes :
+        debordement de cours d'eau, ruissellement et remontee de nappe.</p>
+        <p>Chaque mecanisme combine frequence, hauteur, dynamique et duree.
+        Le score d'alea Inondation retient ensuite le mecanisme dominant,
+        puis un multiplicateur simple de vulnerabilite est applique a l'actif.</p>
+        <p>Une composante manquante n'est jamais remplacee par zero ;
+        les ponderations disponibles sont renormalisees et la confiance baisse.</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
 st.subheader("RGA officiel et score interne")
 st.markdown(
     """

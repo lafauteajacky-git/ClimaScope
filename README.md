@@ -1,16 +1,15 @@
 # Climate Exposure Monitor
 
-Climate Exposure Monitor est un demonstrateur Streamlit de risque climatique physique a l'echelle d'un actif en France metropolitaine. Le MVP1 transforme une adresse en diagnostic visuel, explicable et documente pour des institutions financieres.
+Climate Exposure Monitor est un demonstrateur Streamlit de risque climatique physique a l'echelle d'un actif en France metropolitaine. Il transforme une adresse en diagnostic visuel, explicable et documente pour des institutions financieres.
 
-La phase 2 introduit une premiere chaine de donnees reelles :
+Le depot couvre maintenant :
 
-- geocodage d'adresse via IGN Geoplateforme ;
-- croisement local avec le zonage officiel 2026 de retrait-gonflement des argiles ;
-- restitution hybride dans l'interface.
+- un geocodage utilisateur via IGN Geoplateforme ;
+- une chaine RGA 2026 locale ;
+- un module Inondation avec pipeline offline, base spatiale GeoParquet et lookup DuckDB Spatial ;
+- quatre autres aleas encore simules.
 
-Les cinq autres aleas restent simules dans cette phase.
-
-## Perimetre MVP1
+## Perimetre actuel
 
 - saisie ou selection d'une adresse ;
 - geocodage encapsule via provider ;
@@ -20,7 +19,7 @@ Les cinq autres aleas restent simules dans cette phase.
 - score de confiance distinct ;
 - explications des facteurs de risque ;
 - traduction qualitative pour un preteur ;
-- transparence sur les sources, les limites et les donnees simulees.
+- transparence sur les sources, limites et donnees simulees.
 
 ## Aleas couverts
 
@@ -38,8 +37,12 @@ Les cinq autres aleas restent simules dans cette phase.
 |-- app.py
 |-- pages/
 |-- climate_monitor/
+|   |-- application/
+|   |-- domain/
 |   |-- geospatial/
+|   |-- infrastructure/
 |   |-- models/
+|   |-- pipelines/
 |   |-- providers/
 |   |-- scoring/
 |   |-- services/
@@ -47,9 +50,9 @@ Les cinq autres aleas restent simules dans cette phase.
 |-- config/
 |-- data/
 |   |-- demo/
-|   |-- raw/
+|   |-- outputs/
 |   `-- processed/
-|-- scripts/
+|-- docs/
 `-- tests/
 ```
 
@@ -57,54 +60,66 @@ Les cinq autres aleas restent simules dans cette phase.
 
 ### Mode demonstration
 
-- aucune dependance reseau requise ;
-- cinq adresses prechargees ;
-- six aleas simules ou estimes ;
-- parcours stable pour la demonstration commerciale.
+- aucune dependance reseau pour les cas precharges ;
+- geocodage local sur cinq adresses ;
+- module Inondation base sur une base spatiale synthetique versionnee ;
+- autres aleas principalement simules.
 
 ### Mode reel
 
 - saisie libre d'une adresse en France metropolitaine ;
 - geocodage via IGN Geoplateforme ;
-- interrogation d'une couche RGA 2026 preparee localement ;
-- autres aleas toujours simules ;
-- analyse hybride explicite dans l'interface.
+- lookup Inondation dans la base spatiale locale ;
+- lookup RGA dans la couche preparee localement ;
+- autres aleas encore simules.
 
-## Donnees de demonstration
+## Module Inondation
 
-Le depot contient cinq cas locaux precharges :
+Le module Inondation suit trois niveaux distincts :
 
-- Paris : profil chaleur urbaine
-- Lyon : profil inondation
-- Toulouse : profil retrait-gonflement des argiles
-- Marseille : profil feu de foret / chaleur / secheresse
-- La Rochelle : profil submersion marine
+- score d'alea par mecanisme ;
+- score d'alea Inondation agregé par mecanisme dominant ;
+- score de risque physique apres ajustement simple de vulnerabilite.
 
-Les adresses de demonstration, leurs coordonnees, les sous-scores, les explications et les metadonnees sont stockes localement dans `data/demo/demo_cases.json`.
+### Mecanismes
 
-## Scoring retenu
+- `river_overflow`
+- `surface_runoff`
+- `groundwater_rise`
 
-- Score par alea : `normalize((alea * exposition * vulnerabilite * adaptation) / 10000)`
-- Score global : moyenne ponderee des aleas applicables
-- Alea non applicable : exclu du calcul global, avec renormalisation des poids restants
-- Niveaux de risque :
-  - `0-19` faible
-  - `20-39` modere
-  - `40-59` significatif
-  - `60-79` eleve
-  - `80-100` tres eleve
-- Score de confiance distinct, base sur geocodage, disponibilite des donnees, resolution, fraicheur, statut des donnees, information de vulnerabilite et couverture des aleas
+### Formule mecanisme
 
-## Chaine reelle RGA
+```text
+0.45 * frequency
++ 0.35 * depth
++ 0.15 * dynamics
++ 0.05 * duration
+```
 
-- Source geocodage : IGN Geoplateforme, endpoint `https://data.geopf.fr/geocodage/search`
-- Source RGA : Georisques, carte d'exposition au retrait-gonflement des argiles version 2026
-- Reference officielle RGA : arrete du 9 janvier 2026
-- Couverture RGA attendue : France metropolitaine hors ville de Paris
-- Format brut attendu : Shapefile ou extraction WFS officielle
-- Fichier applicatif prepare : `data/processed/rga_2026.parquet`
+### Regles clefs
 
-La classe officielle d'exposition est conservee separement du score interne du demonstrateur. La conversion en score `0-100` est une convention interne configurable dans `config/scoring.yml`.
+- le score Inondation retient le maximum des mecanismes disponibles ;
+- un mecanisme est significatif a partir de `40` ;
+- une composante manquante n'est jamais remplacee par zero ;
+- si le poids disponible est inferieur a `0.45`, le score du mecanisme devient indisponible ;
+- le multiplicateur de vulnerabilite est borne entre `0.75` et `1.25`.
+
+### Version de methodologie
+
+- `FLOOD-MVP1-1.0.0`
+
+### Version de donnees de demonstration Inondation
+
+- `flood-demo-2026.06`
+
+## Chaine RGA
+
+- geocodage : IGN Geoplateforme
+- source RGA : Georisques 2026
+- couverture attendue : France metropolitaine hors ville de Paris
+- couche preparee : `data/processed/rga_2026.parquet`
+
+La classe officielle est conservee separement du score interne du demonstrateur.
 
 ## Installation
 
@@ -116,8 +131,6 @@ pip install -e .[dev]
 
 ## Variables d'environnement
 
-Copier `.env.example` puis ajuster si besoin :
-
 ```bash
 GEOCODING_PROVIDER=ign_geoplateforme
 ENABLE_REAL_GEOCODING=true
@@ -126,68 +139,73 @@ GEOCODING_MAX_RESULTS=5
 GEOCODING_USER_AGENT=ClimateExposureMonitor/1.0
 ENABLE_REAL_RGA=true
 RGA_PROCESSED_PATH=data/processed/rga_2026.parquet
+ENABLE_DAMAGE_MODEL=false
+ENABLE_FUTURE_SCENARIOS=false
 ```
 
-Le geocodage IGN ne requiert pas de cle API dans la configuration actuelle du MVP.
-
-## Premiere utilisation avec donnees reelles
-
-1. Installer le projet :
+## Commandes pipeline Inondation
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate
-pip install -e .[dev]
+python -m climate_monitor.pipelines.flood.ingest --root-dir .
+python -m climate_monitor.pipelines.flood.validate --root-dir .
+python -m climate_monitor.pipelines.flood.standardize --root-dir .
+python -m climate_monitor.pipelines.flood.score --root-dir . --data-version flood-demo-2026.06
+python -m climate_monitor.pipelines.flood.publish --root-dir . --force
+python -m climate_monitor.pipelines.flood.run --root-dir . --force
 ```
 
-2. Recuperer la donnee RGA officielle.
+## Base spatiale Inondation
 
-Option automatique partielle, par departement, via le service WFS officiel :
+Sortie MVP :
 
-```bash
-python scripts/download_rga_data.py --department 31
+```text
+data/outputs/hazard_scores/hazard=flood/department=XX/part-000.parquet
+data/outputs/hazard_scores/hazard=flood/manifest.json
 ```
 
-Option manuelle guidee :
+### Schema principal
 
-```bash
-python scripts/download_rga_data.py
-```
+- `spatial_id`
+- `department_code`
+- `hazard_code`
+- `mechanism_code`
+- `hazard_score`
+- `hazard_confidence_score`
+- `frequency_score`
+- `depth_score`
+- `dynamics_score`
+- `duration_score`
+- `return_period_years`
+- `depth_min_m`
+- `depth_max_m`
+- `source_name`
+- `source_date`
+- `source_class`
+- `official_hazard_class`
+- `methodology_version`
+- `data_version`
+- `config_version`
 
-3. Preparer la couche locale :
+## Premiere utilisation
 
-```bash
-python scripts/prepare_rga_data.py
-```
-
-Si le champ de classe officielle n'est pas detecte automatiquement :
-
-```bash
-python scripts/prepare_rga_data.py --class-column NIVEAU
-```
-
-4. Configurer l'environnement si necessaire, notamment `RGA_PROCESSED_PATH`.
-
-5. Lancer Streamlit :
+### Geocodage utilisateur
 
 ```bash
 streamlit run app.py
 ```
 
-6. Tester une adresse reelle en `Mode reel`.
+Dans l'onglet Analyse :
 
-## Geocodage et confidentialite
+1. choisir `Mode reel` ;
+2. saisir une adresse ;
+3. cliquer sur `Localiser l'adresse` ou `Analyser l'adresse`.
 
-Le demonstrateur conserve un geocodeur local pour le mode demonstration.
-En mode reel, l'adresse saisie est transmise uniquement au fournisseur de geocodage IGN pour obtenir :
+### Preparation RGA
 
-- l'adresse normalisee ;
-- les coordonnees ;
-- la precision de geocodage ;
-- le score de pertinence ;
-- certaines informations administratives utiles.
-
-Aucun historique persistant des recherches n'est stocke par l'application.
+```bash
+python scripts/download_rga_data.py --department 31
+python scripts/prepare_rga_data.py
+```
 
 ## Tests et lint
 
@@ -196,29 +214,26 @@ pytest
 ruff check .
 ```
 
-## Donnees simulees
+## Confidentialite
 
-Les elements suivants sont simules dans cette phase :
+- l'adresse saisie en mode reel est transmise uniquement au service IGN de geocodage ;
+- aucun historique persistant des recherches n'est stocke par l'application ;
+- aucune donnee sensible n'est enregistree dans les fixtures.
 
-- les cinq aleas hors retrait-gonflement des argiles ;
-- une partie des zones de risque affichees sur la carte ;
+## Donnees encore simulees
+
+- la base Inondation actuelle du depot ;
+- les aleas chaleur, secheresse, feux de foret et submersion marine ;
 - les impacts bancaires qualitatifs ;
-- les hypotheses de conversion entre classe officielle RGA et score interne.
+- les hypotheses de conversion internes.
 
-Les elements suivants peuvent etre reels lorsque la configuration et les fichiers locaux sont presents :
-
-- le geocodage IGN ;
-- la classe officielle RGA 2026 ;
-- le polygone RGA local associe au point geocode.
-
-## Limites du MVP1
+## Limites
 
 - pas de calibration sur historiques de dommages ;
 - pas de calibration sur historiques de defaut bancaire ;
+- aucune fonction de dommage ;
+- aucun scenario climatique futur ;
 - pas de LGD, ECL, IFRS 9 ou valorisation du collateral ;
-- pas de projections 2030, 2050, 2100 ;
 - pas d'analyse portefeuille ;
-- couverture RGA hors ville de Paris selon la source selectionnee ;
-- absence de couverture ou fichier RGA indisponible non convertie en risque faible ;
-- autres aleas encore simules ;
-- performances dependantes de la preparation locale de la couche RGA.
+- RGA hors ville de Paris selon la source selectionnee ;
+- le module Inondation actuel repose sur une base locale synthetique versionnee pour le MVP.
