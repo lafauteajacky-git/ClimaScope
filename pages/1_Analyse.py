@@ -13,7 +13,7 @@ from climate_monitor.ui.components import (
     render_summary_banner,
     render_warning_box,
 )
-from climate_monitor.ui.map import build_map
+from climate_monitor.ui.map import build_geocoded_address_map, build_map
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 service = AssessmentService(ROOT_DIR)
@@ -83,6 +83,13 @@ with left:
             step=100000.0,
         )
 
+    if mode == "real":
+        geocode_only = st.button(
+            "Localiser l'adresse",
+            use_container_width=True,
+        )
+    else:
+        geocode_only = False
     analyze = st.button("Analyser l'adresse", type="primary", use_container_width=True)
 
 with right:
@@ -134,11 +141,61 @@ if analyze:
             approximate_value_eur=approximate_value_eur or None,
         )
         assessment = service.assess(address_value, mode, asset)
+        st.session_state["latest_geocoded_address"] = assessment.address
         st.session_state["latest_assessment"] = assessment
     except ValueError as exc:
         st.error(str(exc))
+        st.session_state["latest_assessment"] = None
 
+if geocode_only:
+    ok, message, geocoded = service.geocode(address_value, mode)
+    if ok and geocoded is not None:
+        st.session_state["latest_geocoded_address"] = geocoded
+        st.session_state["latest_assessment"] = None
+        st.success(message)
+    else:
+        st.session_state["latest_geocoded_address"] = None
+        st.error(message)
+
+geocoded_address = st.session_state.get("latest_geocoded_address")
 assessment = st.session_state.get("latest_assessment")
+
+if mode == "real" and geocoded_address:
+    st.subheader("Localisation de l'adresse")
+    geo_col, map_col = st.columns([0.8, 1.2], gap="large")
+    with geo_col:
+        geocoding_lines = [
+            "<div class='auria-card'>",
+            "<h3>Resultat du geocodage</h3>",
+            "<div><strong>Adresse normalisee :</strong> "
+            f"{geocoded_address.normalized_address}</div>",
+        ]
+        if geocoded_address.city:
+            geocoding_lines.append(f"<div><strong>Commune :</strong> {geocoded_address.city}</div>")
+        if geocoded_address.postcode:
+            geocoding_lines.append(
+                f"<div><strong>Code postal :</strong> {geocoded_address.postcode}</div>"
+            )
+        geocoding_lines.append(
+            "<div><strong>Coordonnees :</strong> "
+            f"{geocoded_address.latitude:.5f}, {geocoded_address.longitude:.5f}</div>"
+        )
+        geocoding_lines.append(
+            f"<div><strong>Precision :</strong> {geocoded_address.precision}</div>"
+        )
+        geocoding_lines.append(
+            f"<div><strong>Fournisseur :</strong> {geocoded_address.provider}</div>"
+        )
+        if geocoded_address.result_score is not None:
+            geocoding_lines.append(
+                "<div><strong>Score de pertinence :</strong> "
+                f"{geocoded_address.result_score}/100</div>"
+            )
+        geocoding_lines.append("</div>")
+        st.markdown("".join(geocoding_lines), unsafe_allow_html=True)
+    with map_col:
+        st.pydeck_chart(build_geocoded_address_map(geocoded_address), use_container_width=True)
+        st.caption("Cette carte correspond uniquement au point geocode saisi par l'utilisateur.")
 
 if assessment:
     render_summary_banner(assessment)

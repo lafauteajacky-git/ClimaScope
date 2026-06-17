@@ -3,7 +3,7 @@ from __future__ import annotations
 import pandas as pd
 import pydeck as pdk
 
-from climate_monitor.models import PhysicalRiskAssessment
+from climate_monitor.models import GeocodedAddress, PhysicalRiskAssessment
 
 HAZARD_COLORS = {
     "flood": [220, 128, 86, 110],
@@ -13,6 +13,39 @@ HAZARD_COLORS = {
     "wildfire": [168, 76, 42, 145],
     "coastal_flooding": [57, 80, 108, 130],
 }
+
+
+def build_geocoded_address_map(address: GeocodedAddress) -> pdk.Deck:
+    point_df = pd.DataFrame(
+        [
+            {
+                "name": address.normalized_address,
+                "lat": address.latitude,
+                "lon": address.longitude,
+                "label": address.normalized_address,
+            }
+        ]
+    )
+    layer = pdk.Layer(
+        "ScatterplotLayer",
+        data=point_df,
+        get_position="[lon, lat]",
+        get_radius=90,
+        get_fill_color=[44, 52, 70, 240],
+        pickable=True,
+    )
+    view_state = pdk.ViewState(
+        latitude=address.latitude,
+        longitude=address.longitude,
+        zoom=14,
+        pitch=0,
+    )
+    return pdk.Deck(
+        layers=[layer],
+        initial_view_state=view_state,
+        map_style="light",
+        tooltip={"text": "{label}"},
+    )
 
 
 def build_map(assessment: PhysicalRiskAssessment, visible_layers: list[str]) -> pdk.Deck:
