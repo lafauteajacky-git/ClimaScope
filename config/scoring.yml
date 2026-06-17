@@ -1,0 +1,50 @@
+hazard_weights:
+  flood: 0.25
+  clay_shrink_swell: 0.20
+  extreme_heat: 0.20
+  drought: 0.15
+  wildfire: 0.10
+  coastal_flooding: 0.10
+
+qualitative_levels:
+  - min: 0
+    max: 19
+    label: "faible"
+  - min: 20
+    max: 39
+    label: "modere"
+  - min: 40
+    max: 59
+    label: "significatif"
+  - min: 60
+    max: 79
+    label: "eleve"
+  - min: 80
+    max: 100
+    label: "tres eleve"
+
+confidence_levels:
+  - min: 0
+    max: 39
+    label: "faible"
+  - min: 40
+    max: 69
+    label: "moyen"
+  - min: 70
+    max: 100
+    label: "eleve"
+
+scoring:
+  risk_divisor: 10000
+  default_vulnerability: 50
+  default_adaptation_factor: 1.0
+  missing_vulnerability_penalty: 10
+  confidence:
+    geocoding_weight: 0.20
+    data_availability_weight: 0.20
+    spatial_resolution_weight: 0.15
+    recency_weight: 0.15
+    data_status_weight: 0.10
+    vulnerability_weight: 0.10
+    hazard_coverage_weight: 0.10
+

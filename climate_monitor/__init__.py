@@ -1,0 +1,2 @@
+"""Climate Exposure Monitor package."""
+

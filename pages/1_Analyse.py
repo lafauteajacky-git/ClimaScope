@@ -1,0 +1,211 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import streamlit as st
+
+from climate_monitor.models import AssetCharacteristics
+from climate_monitor.services.assessment import AssessmentService
+from climate_monitor.ui.charts import build_contribution_chart, build_risk_confidence_matrix
+from climate_monitor.ui.components import (
+    apply_global_styles,
+    render_hazard_card,
+    render_summary_banner,
+    render_warning_box,
+)
+from climate_monitor.ui.map import build_map
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+service = AssessmentService(ROOT_DIR)
+
+st.set_page_config(page_title="Analyse d'une adresse", layout="wide")
+apply_global_styles()
+
+st.title("Analyse d'une adresse")
+st.caption("Mode demonstration - certaines donnees sont simulees a des fins d'illustration.")
+render_warning_box()
+
+input_mode = st.radio(
+    "Mode d'entree",
+    options=["Adresse de demonstration", "Saisie libre"],
+    horizontal=True,
+)
+
+left, right = st.columns([1.05, 0.95], gap="large")
+
+with left:
+    if input_mode == "Adresse de demonstration":
+        selected_address = st.selectbox(
+            "Choisir un cas de demonstration",
+            service.list_demo_addresses(),
+        )
+        address_value = selected_address
+        mode = "demo"
+    else:
+        address_value = st.text_input(
+            "Adresse en France metropolitaine",
+            placeholder="10 rue de la Paix, Paris",
+        )
+        mode = "real"
+
+    with st.expander("Informations facultatives sur l'actif"):
+        asset_type = st.text_input("Type d'actif", placeholder="Immeuble de bureaux")
+        usage = st.selectbox(
+            "Usage",
+            ["Non renseigne", "residentiel", "tertiaire", "commercial", "industriel"],
+        )
+        construction_year_input = st.text_input(
+            "Annee approximative de construction",
+            placeholder="ex. 1998",
+        )
+        basement_present = st.selectbox("Presence d'un sous-sol", ["Non renseigne", "Oui", "Non"])
+        floor_count_input = st.text_input(
+            "Nombre d'etages",
+            placeholder="ex. 6",
+        )
+        flood_protection = st.selectbox(
+            "Mesures anti-inondation", ["Non renseigne", "Oui", "Non"]
+        )
+        cooling_system = st.selectbox(
+            "Systeme de refroidissement", ["Non renseigne", "Oui", "Non"]
+        )
+        approximate_value_eur = st.number_input(
+            "Valeur approximative de l'actif (EUR, informatif)",
+            min_value=0.0,
+            value=0.0,
+            step=100000.0,
+        )
+
+    analyze = st.button("Analyser l'adresse", type="primary", use_container_width=True)
+
+with right:
+    st.markdown(
+        """
+        <div class="auria-card">
+            <h3>Cadre de lecture</h3>
+            <p>Risque physique = alea x exposition x vulnerabilite.</p>
+            <p>Les ponderations du score global sont des hypotheses
+            de demonstration stockees en YAML.</p>
+            <p>Les aleas non applicables sont exclus du calcul global
+            et les ponderations restantes sont renormalisees.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def to_optional_bool(value: str) -> bool | None:
+    if value == "Oui":
+        return True
+    if value == "Non":
+        return False
+    return None
+
+
+def to_optional_int(value: str) -> int | None:
+    stripped = value.strip()
+    if not stripped:
+        return None
+    if not stripped.isdigit():
+        raise ValueError(
+            "Les champs annee de construction et nombre d'etages "
+            "doivent etre numeriques."
+        )
+    return int(stripped)
+
+
+if analyze:
+    try:
+        asset = AssetCharacteristics(
+            asset_type=asset_type or None,
+            usage=None if usage == "Non renseigne" else usage,
+            construction_year=to_optional_int(construction_year_input),
+            basement_present=to_optional_bool(basement_present),
+            floor_count=to_optional_int(floor_count_input),
+            flood_protection=to_optional_bool(flood_protection),
+            cooling_system=to_optional_bool(cooling_system),
+            approximate_value_eur=approximate_value_eur or None,
+        )
+        assessment = service.assess(address_value, mode, asset)
+        st.session_state["latest_assessment"] = assessment
+    except ValueError as exc:
+        st.error(str(exc))
+
+assessment = st.session_state.get("latest_assessment")
+
+if assessment:
+    render_summary_banner(assessment)
+
+    map_col, side_col = st.columns([1.2, 0.8], gap="large")
+    with map_col:
+        st.subheader("Carte de localisation et couches de risque")
+        applicable_hazard_ids = [
+            hazard.hazard_id for hazard in assessment.hazard_assessments if hazard.applicable
+        ]
+        visible_hazards = st.multiselect(
+            "Activer ou desactiver les couches",
+            options=applicable_hazard_ids,
+            default=applicable_hazard_ids,
+            format_func=lambda hazard_id: next(
+                hazard.hazard_name
+                for hazard in assessment.hazard_assessments
+                if hazard.hazard_id == hazard_id
+            ),
+        )
+        st.pydeck_chart(build_map(assessment, visible_hazards), use_container_width=True)
+        st.caption(
+            "Le marqueur localise l'actif et les halos representent des zones de risque simulees. "
+            "Les couches sont demonstratives et identifiees comme telles."
+        )
+
+    with side_col:
+        st.subheader("Principaux facteurs")
+        st.markdown('<div class="auria-card">', unsafe_allow_html=True)
+        for item in assessment.top_risk_factors:
+            st.markdown(f"- {item}")
+        st.markdown("</div>", unsafe_allow_html=True)
+
+        st.subheader("Impacts bancaires qualitatifs")
+        st.markdown('<div class="auria-card">', unsafe_allow_html=True)
+        for item in assessment.banking_impacts:
+            st.markdown(f"- {item}")
+        st.markdown("</div>", unsafe_allow_html=True)
+
+    st.subheader("Scores par alea")
+    cols = st.columns(3, gap="medium")
+    for index, hazard in enumerate(assessment.hazard_assessments):
+        with cols[index % 3]:
+            render_hazard_card(hazard)
+
+    chart_col, matrix_col = st.columns(2, gap="large")
+    with chart_col:
+        st.subheader("Contribution des aleas")
+        st.plotly_chart(build_contribution_chart(assessment), use_container_width=True)
+    with matrix_col:
+        st.subheader("Matrice risque / confiance")
+        st.plotly_chart(build_risk_confidence_matrix(assessment), use_container_width=True)
+
+    st.subheader("Donnees manquantes et limites")
+    lim1, lim2 = st.columns(2, gap="large")
+    with lim1:
+        st.markdown('<div class="auria-card">', unsafe_allow_html=True)
+        st.markdown("**Donnees manquantes**")
+        for item in assessment.missing_data:
+            st.markdown(f"- {item}")
+        st.markdown("</div>", unsafe_allow_html=True)
+    with lim2:
+        st.markdown(
+            """
+            <div class="auria-card">
+                <strong>Limites de l'analyse</strong>
+                <ul>
+                    <li>donnees partiellement simulees pour le MVP1 ;</li>
+                    <li>pas de calibration sur historiques de dommages ou de defaut ;</li>
+                    <li>pas de modelisation financiere du collateral ;</li>
+                    <li>adresse libre soumise a la disponibilite
+                    d'un geocodeur externe si active.</li>
+                </ul>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )

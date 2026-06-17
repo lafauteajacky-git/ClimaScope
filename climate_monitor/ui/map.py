@@ -1,0 +1,79 @@
+from __future__ import annotations
+
+import pandas as pd
+import pydeck as pdk
+
+from climate_monitor.models import PhysicalRiskAssessment
+
+HAZARD_COLORS = {
+    "flood": [220, 128, 86, 110],
+    "clay_shrink_swell": [174, 194, 216, 120],
+    "extreme_heat": [226, 154, 121, 150],
+    "drought": [169, 130, 96, 120],
+    "wildfire": [168, 76, 42, 145],
+    "coastal_flooding": [57, 80, 108, 130],
+}
+
+
+def build_map(assessment: PhysicalRiskAssessment, visible_layers: list[str]) -> pdk.Deck:
+    point_df = pd.DataFrame(
+        [
+            {
+                "name": assessment.address.normalized_address,
+                "lat": assessment.address.latitude,
+                "lon": assessment.address.longitude,
+            }
+        ]
+    )
+
+    layers: list[pdk.Layer] = [
+        pdk.Layer(
+            "ScatterplotLayer",
+            data=point_df,
+            get_position="[lon, lat]",
+            get_radius=55,
+            get_fill_color=[44, 52, 70, 240],
+            pickable=True,
+        )
+    ]
+
+    for hazard in assessment.hazard_assessments:
+        if hazard.hazard_id not in visible_layers or not hazard.applicable:
+            continue
+        df = pd.DataFrame(
+            [
+                {
+                    "lat": assessment.address.latitude,
+                    "lon": assessment.address.longitude,
+                    "radius": 250 + int((hazard.physical_risk_score or 0) * 3),
+                    "label": f"{hazard.hazard_name} - {hazard.qualitative_level}",
+                }
+            ]
+        )
+        layers.append(
+            pdk.Layer(
+                "ScatterplotLayer",
+                data=df,
+                get_position="[lon, lat]",
+                get_radius="radius",
+                get_fill_color=HAZARD_COLORS.get(hazard.hazard_id, [226, 154, 121, 100]),
+                stroked=True,
+                get_line_color=[44, 52, 70, 160],
+                line_width_min_pixels=1,
+                pickable=True,
+            )
+        )
+
+    view_state = pdk.ViewState(
+        latitude=assessment.address.latitude,
+        longitude=assessment.address.longitude,
+        zoom=11,
+        pitch=0,
+    )
+    return pdk.Deck(
+        layers=layers,
+        initial_view_state=view_state,
+        map_style="light",
+        tooltip={"text": "{label}"},
+    )
+
