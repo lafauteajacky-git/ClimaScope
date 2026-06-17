@@ -13,6 +13,7 @@ COLOR_MAP = {
     "eleve": "#DC8056",
     "tres eleve": "#A84C2A",
     "non concerne": "#E7E6E6",
+    "indisponible": "#E7E6E6",
 }
 
 

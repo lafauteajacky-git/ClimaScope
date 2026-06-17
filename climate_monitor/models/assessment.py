@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -30,6 +30,11 @@ class HazardAssessment(BaseModel):
     source_metadata: DataSourceMetadata
     methodological_comment: str
     missing_inputs: list[str] = Field(default_factory=list)
+    source_exposure_class: str | None = None
+    source_exposure_label: str | None = None
+    source_exposure_reference: str | None = None
+    data_unavailable_reason: str | None = None
+    map_geometry: dict[str, Any] | None = None
 
 
 class PhysicalRiskAssessment(BaseModel):
@@ -45,4 +50,4 @@ class PhysicalRiskAssessment(BaseModel):
     analysis_date: date
     data_status_summary: str
     methodology_note: str
-
+    data_status_counts: dict[str, int] = Field(default_factory=dict)

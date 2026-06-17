@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from math import asin, cos, radians, sin, sqrt
 from pathlib import Path
 
 from climate_monitor.models import (
@@ -33,6 +34,17 @@ class DemoAssessmentProvider:
     def find_case(self, normalized_address: str) -> dict | None:
         return self._cases.get(normalized_address.lower())
 
+    def find_nearest_case(self, latitude: float, longitude: float) -> dict:
+        return min(
+            self._cases.values(),
+            key=lambda case: self._distance_km(
+                latitude,
+                longitude,
+                case["latitude"],
+                case["longitude"],
+            ),
+        )
+
     def assess(
         self,
         geocoded_address: GeocodedAddress,
@@ -41,9 +53,25 @@ class DemoAssessmentProvider:
         case = self.find_case(geocoded_address.normalized_address)
         if case is None:
             raise ValueError("No local demonstration case matches this address.")
+        return self.assess_from_case(case, geocoded_address, asset)
+
+    def assess_from_case(
+        self,
+        case: dict,
+        geocoded_address: GeocodedAddress,
+        asset: AssetCharacteristics | None = None,
+        hazard_overrides: dict[str, HazardAssessment] | None = None,
+        summary_status: str | None = None,
+        additional_missing_data: list[str] | None = None,
+    ) -> PhysicalRiskAssessment:
+        overrides = hazard_overrides or {}
+        additional_missing_data = additional_missing_data or []
 
         hazard_assessments: list[HazardAssessment] = []
         for hazard_id, payload in case["hazards"].items():
+            if hazard_id in overrides:
+                hazard_assessments.append(overrides[hazard_id])
+                continue
             vulnerability_score = self._adjust_vulnerability(
                 payload["vulnerability_score"], hazard_id, asset
             )
@@ -104,12 +132,25 @@ class DemoAssessmentProvider:
         top_factors = list(case["top_risk_factors"])
         top_factors.extend(confidence_drivers)
 
-        missing_data = sorted(set(case["missing_data"] + self._collect_missing_inputs(asset)))
+        missing_data = sorted(set(
+            case["missing_data"]
+            + self._collect_missing_inputs(asset)
+            + additional_missing_data
+        ))
 
         banking_impacts = list(case["banking_impacts"])
         for impact in build_banking_impacts(hazard_assessments):
             if impact not in banking_impacts:
                 banking_impacts.append(impact)
+
+        data_status_counts = {
+            "reelle": sum(1 for hazard in hazard_assessments if hazard.data_status == "reelle"),
+            "estimee": sum(1 for hazard in hazard_assessments if hazard.data_status == "estimee"),
+            "simulee": sum(1 for hazard in hazard_assessments if hazard.data_status == "simulee"),
+            "indisponible": sum(
+                1 for hazard in hazard_assessments if hazard.availability == "indisponible"
+            ),
+        }
 
         return PhysicalRiskAssessment(
             address=geocoded_address,
@@ -122,11 +163,12 @@ class DemoAssessmentProvider:
             missing_data=missing_data,
             banking_impacts=banking_impacts[:6],
             analysis_date=date.today(),
-            data_status_summary=case["summary_status"],
+            data_status_summary=summary_status or case["summary_status"],
             methodology_note=(
                 "Score physique = alea x exposition x vulnerabilite x adaptation, puis "
                 "agregation ponderee renormalisee sur les aleas applicables."
             ),
+            data_status_counts=data_status_counts,
         )
 
     def _adjust_vulnerability(
@@ -182,3 +224,25 @@ class DemoAssessmentProvider:
             if value is None:
                 missing.append(label)
         return missing
+
+    def get_vulnerability_score(
+        self,
+        case: dict,
+        hazard_id: str,
+        asset: AssetCharacteristics | None,
+    ) -> float:
+        payload = case["hazards"][hazard_id]
+        return self._adjust_vulnerability(payload["vulnerability_score"], hazard_id, asset)
+
+    @staticmethod
+    def _distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+        radius_km = 6371.0
+        d_lat = radians(lat2 - lat1)
+        d_lon = radians(lon2 - lon1)
+        lat1_r = radians(lat1)
+        lat2_r = radians(lat2)
+        value = (
+            sin(d_lat / 2) ** 2
+            + cos(lat1_r) * cos(lat2_r) * sin(d_lon / 2) ** 2
+        )
+        return 2 * radius_km * asin(sqrt(value))

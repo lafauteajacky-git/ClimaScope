@@ -4,7 +4,7 @@ from pathlib import Path
 
 from climate_monitor.models import AssetCharacteristics
 from climate_monitor.providers.demo import DemoAssessmentProvider
-from climate_monitor.providers.geocoding import CompositeGeocoder
+from climate_monitor.providers.geocoding import DemoGeocodingProvider
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 DEMO_DATA_PATH = ROOT_DIR / "data" / "demo" / "demo_cases.json"
@@ -19,7 +19,7 @@ def test_demo_cases_are_coherent() -> None:
         "wildfire": 0.10,
         "coastal_flooding": 0.10,
     }
-    geocoder = CompositeGeocoder(DEMO_DATA_PATH)
+    geocoder = DemoGeocodingProvider(DEMO_DATA_PATH)
     provider = DemoAssessmentProvider(DEMO_DATA_PATH, weights)
 
     for address in [case["display_name"] for case in provider.list_demo_cases()]:
@@ -31,4 +31,3 @@ def test_demo_cases_are_coherent() -> None:
         assert 0 <= assessment.confidence_score <= 100
         assert assessment.global_level
         assert assessment.confidence_level
-

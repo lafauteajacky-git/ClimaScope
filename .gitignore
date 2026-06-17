@@ -2,6 +2,11 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+.venv/
+data/raw/
+data/processed/*
+!data/processed/.gitkeep
+tmp_rga_legend.png
 .mypy_cache/
 dist/
 build/

@@ -70,6 +70,22 @@ weights = scoring_config["hazard_weights"]
 st.json(weights)
 st.caption("Ces ponderations sont des hypotheses de demonstration pour le MVP1.")
 
+st.subheader("RGA officiel et score interne")
+st.markdown(
+    """
+    <div class="auria-card">
+        <p>En phase 2, le retrait-gonflement des argiles peut provenir d'un
+        <strong>zonage officiel Georisques 2026</strong>. La classe source
+        reste affichee telle quelle lorsqu'elle est disponible.</p>
+        <p>Sa conversion vers un score sur 100 est une
+        <strong>convention interne au demonstrateur</strong>
+        et ne constitue ni une classe reglementaire ni une notation officielle.</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+st.json(scoring_config["rga"]["source_classes"])
+
 st.subheader("Classes qualitatives")
 st.table(scoring_config["qualitative_levels"])
 
@@ -83,6 +99,8 @@ st.markdown(
         le statut reel/estime/simule, la qualite des informations
         de vulnerabilite et le nombre d'aleas applicables renseignes.</p>
         <p>Il n'est jamais ajoute ni soustrait au score de risque.</p>
+        <p>Une absence de couverture RGA ou un geocodage indisponible
+        degrade la confiance sans etre converti en risque faible.</p>
     </div>
     """,
     unsafe_allow_html=True,

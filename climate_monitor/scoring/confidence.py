@@ -16,7 +16,15 @@ def compute_confidence_score(
     )
     availability_component = (available_count / hazard_count) * 100
 
-    resolution_map = {"batiment": 95, "parcelle": 90, "adresse": 85, "commune": 60, "demo": 75}
+    resolution_map = {
+        "batiment": 95,
+        "parcelle": 90,
+        "adresse": 85,
+        "street": 78,
+        "commune": 60,
+        "municipality": 60,
+        "demo": 75,
+    }
     resolution_component = resolution_map.get(geocoded_address.precision, 60)
 
     status_scores = {"reelle": 90, "estimee": 70, "simulee": 55}

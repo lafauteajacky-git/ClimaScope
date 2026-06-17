@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -19,9 +20,19 @@ class GeocodedAddress(BaseModel):
     normalized_address: str
     latitude: float
     longitude: float
-    precision: Literal["adresse", "parcelle", "batiment", "commune", "demo"]
+    precision: str
     provider: str
     confidence_score: float = Field(ge=0, le=100)
+    result_score: float | None = Field(default=None, ge=0, le=100)
+    result_type: str | None = None
+    city: str | None = None
+    postcode: str | None = None
+    city_code: str | None = None
+    department_code: str | None = None
+    context: str | None = None
+    provider_id: str | None = None
+    provider_kind: Literal["demo", "ign_geoplateforme", "other"] = "demo"
+    consulted_at: datetime | None = None
 
 
 class AssetCharacteristics(BaseModel):
@@ -33,4 +44,3 @@ class AssetCharacteristics(BaseModel):
     flood_protection: bool | None = None
     cooling_system: bool | None = None
     approximate_value_eur: float | None = Field(default=None, ge=0)
-

@@ -22,6 +22,7 @@ def build_map(assessment: PhysicalRiskAssessment, visible_layers: list[str]) -> 
                 "name": assessment.address.normalized_address,
                 "lat": assessment.address.latitude,
                 "lon": assessment.address.longitude,
+                "label": assessment.address.normalized_address,
             }
         ]
     )
@@ -31,7 +32,7 @@ def build_map(assessment: PhysicalRiskAssessment, visible_layers: list[str]) -> 
             "ScatterplotLayer",
             data=point_df,
             get_position="[lon, lat]",
-            get_radius=55,
+            get_radius=70,
             get_fill_color=[44, 52, 70, 240],
             pickable=True,
         )
@@ -40,6 +41,22 @@ def build_map(assessment: PhysicalRiskAssessment, visible_layers: list[str]) -> 
     for hazard in assessment.hazard_assessments:
         if hazard.hazard_id not in visible_layers or not hazard.applicable:
             continue
+        if hazard.map_geometry is not None:
+            layers.append(
+                pdk.Layer(
+                    "GeoJsonLayer",
+                    data=hazard.map_geometry,
+                    opacity=0.35,
+                    stroked=True,
+                    filled=True,
+                    extruded=False,
+                    wireframe=False,
+                    get_fill_color=HAZARD_COLORS.get(hazard.hazard_id, [174, 194, 216, 120]),
+                    get_line_color=[44, 52, 70, 180],
+                    line_width_min_pixels=2,
+                    pickable=True,
+                )
+            )
         df = pd.DataFrame(
             [
                 {
@@ -76,4 +93,3 @@ def build_map(assessment: PhysicalRiskAssessment, visible_layers: list[str]) -> 
         map_style="light",
         tooltip={"text": "{label}"},
     )
-

@@ -22,19 +22,26 @@ st.set_page_config(page_title="Analyse d'une adresse", layout="wide")
 apply_global_styles()
 
 st.title("Analyse d'une adresse")
-st.caption("Mode demonstration - certaines donnees sont simulees a des fins d'illustration.")
 render_warning_box()
 
 input_mode = st.radio(
-    "Mode d'entree",
-    options=["Adresse de demonstration", "Saisie libre"],
+    "Mode d'analyse",
+    options=["Mode demonstration", "Mode reel"],
     horizontal=True,
 )
+
+if input_mode == "Mode demonstration":
+    st.caption("Mode demonstration - fonctionnement hors ligne avec donnees simulees.")
+else:
+    st.caption(
+        "Mode reel - geocodage IGN et RGA officiel local lorsqu'il est disponible. "
+        "Les cinq autres aleas restent simules dans cette phase."
+    )
 
 left, right = st.columns([1.05, 0.95], gap="large")
 
 with left:
-    if input_mode == "Adresse de demonstration":
+    if input_mode == "Mode demonstration":
         selected_address = st.selectbox(
             "Choisir un cas de demonstration",
             service.list_demo_addresses(),
@@ -44,7 +51,7 @@ with left:
     else:
         address_value = st.text_input(
             "Adresse en France metropolitaine",
-            placeholder="10 rue de la Paix, Paris",
+            placeholder="10 rue de la Paix, 75002 Paris",
         )
         mode = "real"
 
@@ -136,12 +143,27 @@ assessment = st.session_state.get("latest_assessment")
 if assessment:
     render_summary_banner(assessment)
 
+    with st.expander("Details du geocodage"):
+        st.write(f"Adresse normalisee : {assessment.address.normalized_address}")
+        if assessment.address.city:
+            st.write(f"Commune : {assessment.address.city}")
+        if assessment.address.postcode:
+            st.write(f"Code postal : {assessment.address.postcode}")
+        st.write(
+            f"Coordonnees : {assessment.address.latitude:.5f}, "
+            f"{assessment.address.longitude:.5f}"
+        )
+        st.write(f"Precision : {assessment.address.precision}")
+        st.write(f"Fournisseur : {assessment.address.provider}")
+        if assessment.address.result_score is not None:
+            st.write(f"Score de pertinence : {assessment.address.result_score}/100")
+        if assessment.address.consulted_at is not None:
+            st.write(f"Date de consultation : {assessment.address.consulted_at.isoformat()}")
+
     map_col, side_col = st.columns([1.2, 0.8], gap="large")
     with map_col:
         st.subheader("Carte de localisation et couches de risque")
-        applicable_hazard_ids = [
-            hazard.hazard_id for hazard in assessment.hazard_assessments if hazard.applicable
-        ]
+        applicable_hazard_ids = [hazard.hazard_id for hazard in assessment.hazard_assessments]
         visible_hazards = st.multiselect(
             "Activer ou desactiver les couches",
             options=applicable_hazard_ids,
@@ -154,8 +176,8 @@ if assessment:
         )
         st.pydeck_chart(build_map(assessment, visible_hazards), use_container_width=True)
         st.caption(
-            "Le marqueur localise l'actif et les halos representent des zones de risque simulees. "
-            "Les couches sont demonstratives et identifiees comme telles."
+            "Le marqueur localise l'actif. En mode reel, le polygone RGA correspond au zonage "
+            "officiel local lorsqu'il est disponible ; les autres halos restent demonstratifs."
         )
 
     with side_col:
@@ -190,8 +212,11 @@ if assessment:
     with lim1:
         st.markdown('<div class="auria-card">', unsafe_allow_html=True)
         st.markdown("**Donnees manquantes**")
-        for item in assessment.missing_data:
-            st.markdown(f"- {item}")
+        if assessment.missing_data:
+            for item in assessment.missing_data:
+                st.markdown(f"- {item}")
+        else:
+            st.markdown("- aucune donnee manquante critique identifiee")
         st.markdown("</div>", unsafe_allow_html=True)
     with lim2:
         st.markdown(

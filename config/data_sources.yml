@@ -1,4 +1,13 @@
 sources:
+  geocoding:
+    indicator: "Geocodage de l'adresse"
+    source: "IGN Geoplateforme"
+    status: "reelle"
+    reference_date: "consultation a l'execution"
+    resolution: "adresse / commune selon resultat"
+    availability: "conditionnelle"
+    confidence: "eleve a moyen"
+    comment: "Service officiel sans cle API dans la configuration actuelle ; adresse transmise uniquement pour le geocodage."
   flood:
     indicator: "Exposition locale a l'inondation"
     source: "Jeu local de demonstration"
@@ -10,13 +19,13 @@ sources:
     comment: "Proxy demonstratif remplaçable par des couches officielles."
   clay_shrink_swell:
     indicator: "Exposition au retrait-gonflement des argiles"
-    source: "Jeu local de demonstration"
-    status: "simulee"
-    reference_date: "2024-12-31"
-    resolution: "commune / zone simulee"
-    availability: "disponible"
-    confidence: "moyen"
-    comment: "Illustration d'une couche geotechnique standardisee."
+    source: "Georisques - carte d'exposition au retrait-gonflement des argiles version 2026"
+    status: "reelle"
+    reference_date: "2026-01-09"
+    resolution: "zonage polygonal officiel"
+    availability: "conditionnelle"
+    confidence: "eleve"
+    comment: "Couverture France metropolitaine hors ville de Paris. La conversion vers un score sur 100 reste une convention interne du demonstrateur."
   extreme_heat:
     indicator: "Intensite de chaleur extreme"
     source: "Jeu local de demonstration"
@@ -53,4 +62,3 @@ sources:
     availability: "disponible"
     confidence: "moyen"
     comment: "Non applicable hors zones cotieres identifiees."
-

@@ -1,7 +1,12 @@
+geopandas>=1.0
 streamlit>=1.36
 pandas>=2.2
 plotly>=5.24
+pyarrow>=17.0
 pydantic>=2.8
+pyogrio>=0.9
 pydeck>=0.9
+pyproj>=3.7
 PyYAML>=6.0
 requests>=2.32
+shapely>=2.0

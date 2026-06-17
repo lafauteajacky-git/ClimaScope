@@ -48,3 +48,14 @@ scoring:
     vulnerability_weight: 0.10
     hazard_coverage_weight: 0.10
 
+rga:
+  source_classes:
+    faible:
+      demo_score: 20
+      official_label: "Exposition faible"
+    moyen:
+      demo_score: 55
+      official_label: "Exposition moyenne"
+    fort:
+      demo_score: 85
+      official_label: "Exposition forte"

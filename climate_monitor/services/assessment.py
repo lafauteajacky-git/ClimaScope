@@ -3,37 +3,93 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from climate_monitor.models import AddressInput, AssetCharacteristics, PhysicalRiskAssessment
-from climate_monitor.providers import CompositeGeocoder, DemoAssessmentProvider
+from climate_monitor.models import (
+    AddressInput,
+    AssetCharacteristics,
+    DataSourceMetadata,
+    HazardAssessment,
+    PhysicalRiskAssessment,
+)
+from climate_monitor.providers import DemoAssessmentProvider
+from climate_monitor.providers.geocoding import (
+    DemoGeocodingProvider,
+    GeocodingError,
+    IgnGeoplateformeGeocodingProvider,
+)
+from climate_monitor.providers.hazards import Rga2026Provider
+from climate_monitor.scoring import classify_confidence_level
 
 from .config import load_yaml
+from .settings import Settings
 
 
 @dataclass(slots=True)
 class AssessmentService:
     root_dir: Path
     hazard_weights: dict[str, float] = field(init=False)
+    scoring_config: dict = field(init=False)
     demo_data_path: Path = field(init=False)
-    geocoder: CompositeGeocoder = field(init=False)
+    settings: Settings = field(init=False)
+    geocode_cache: dict[tuple[str, str], object | None] = field(init=False, default_factory=dict)
+    demo_geocoder: DemoGeocodingProvider = field(init=False)
+    real_geocoder: IgnGeoplateformeGeocodingProvider | None = field(init=False)
     assessment_provider: DemoAssessmentProvider = field(init=False)
+    rga_provider: Rga2026Provider | None = field(init=False)
 
     def __post_init__(self) -> None:
-        scoring_config = load_yaml(self.root_dir / "config" / "scoring.yml")
-        self.hazard_weights = scoring_config["hazard_weights"]
+        self.scoring_config = load_yaml(self.root_dir / "config" / "scoring.yml")
+        self.hazard_weights = self.scoring_config["hazard_weights"]
         self.demo_data_path = self.root_dir / "data" / "demo" / "demo_cases.json"
-        self.geocoder = CompositeGeocoder(self.demo_data_path)
+        self.settings = Settings.from_env(self.root_dir)
+        self.demo_geocoder = DemoGeocodingProvider(self.demo_data_path)
+        self.real_geocoder = None
+        if (
+            self.settings.enable_real_geocoding
+            and self.settings.geocoding_provider == "ign_geoplateforme"
+        ):
+            self.real_geocoder = IgnGeoplateformeGeocodingProvider(
+                timeout_seconds=self.settings.geocoding_timeout_seconds,
+                max_results=self.settings.geocoding_max_results,
+                user_agent=self.settings.geocoding_user_agent,
+            )
         self.assessment_provider = DemoAssessmentProvider(self.demo_data_path, self.hazard_weights)
+        self.rga_provider = None
+        if self.settings.enable_real_rga:
+            self.rga_provider = Rga2026Provider(
+                data_path=self.settings.rga_processed_path,
+                score_mapping=self.scoring_config["rga"]["source_classes"],
+            )
 
     def list_demo_addresses(self) -> list[str]:
         return [case["display_name"] for case in self.assessment_provider.list_demo_cases()]
 
     def geocode(self, address: str, mode: str) -> tuple[bool, str, object | None]:
-        result = self.geocoder.geocode(AddressInput(input_address=address, mode=mode))
+        try:
+            result = self._geocode_cached(address, mode)
+        except GeocodingError as exc:
+            return False, str(exc), None
         if result is None:
+            if mode == "real":
+                if not self.settings.enable_real_geocoding or self.real_geocoder is None:
+                    return False, "Le geocodage reel IGN est desactive dans la configuration.", None
+                return (
+                    False,
+                    "Aucune adresse n'a ete trouvee par le service de geocodage IGN.",
+                    None,
+                )
             return (
                 False,
                 "Adresse introuvable. En mode demonstration, selectionnez une adresse prechargee. "
-                "En mode reel, activez un provider externe ou utilisez un cas local connu.",
+                "En mode reel, saisissez une adresse geocodee via IGN.",
+                None,
+            )
+        if mode == "real" and not self._is_in_metropolitan_france(
+            result.latitude,
+            result.longitude,
+        ):
+            return (
+                False,
+                "L'adresse geocodee se situe hors France metropolitaine, hors perimetre du MVP1.",
                 None,
             )
         return True, "Adresse localisee avec succes.", result
@@ -47,4 +103,129 @@ class AssessmentService:
         ok, message, geocoded = self.geocode(address, mode)
         if not ok or geocoded is None:
             raise ValueError(message)
-        return self.assessment_provider.assess(geocoded, asset)
+        if mode == "demo":
+            return self.assessment_provider.assess(geocoded, asset)
+        return self._assess_real_mode(geocoded, asset)
+
+    def _geocode_cached(self, address: str, mode: str):
+        cache_key = (address.strip().lower(), mode)
+        if cache_key in self.geocode_cache:
+            return self.geocode_cache[cache_key]
+        address_input = AddressInput(input_address=address, mode=mode)
+        if mode == "demo":
+            result = self.demo_geocoder.geocode(address_input)
+            self.geocode_cache[cache_key] = result
+            return result
+        if self.real_geocoder is None:
+            return None
+        result = self.real_geocoder.geocode(address_input)
+        self.geocode_cache[cache_key] = result
+        return result
+
+    def _assess_real_mode(
+        self,
+        geocoded_address,
+        asset: AssetCharacteristics | None,
+    ) -> PhysicalRiskAssessment:
+        nearest_case = self.assessment_provider.find_nearest_case(
+            geocoded_address.latitude,
+            geocoded_address.longitude,
+        )
+        hazard_overrides = {}
+        additional_missing_data: list[str] = []
+        if self.rga_provider is None:
+            hazard_overrides["clay_shrink_swell"] = self._build_unavailable_rga_assessment(
+                "Donnee RGA locale non configuree pour le mode reel."
+            )
+            additional_missing_data.append("donnee RGA locale non configuree")
+        else:
+            vulnerability_score = self.assessment_provider.get_vulnerability_score(
+                nearest_case,
+                "clay_shrink_swell",
+                asset,
+            )
+            hazard_overrides["clay_shrink_swell"] = self.rga_provider.assess(
+                geocoded_address=geocoded_address,
+                vulnerability_score=vulnerability_score,
+                adaptation_factor=1.0,
+            )
+            if hazard_overrides["clay_shrink_swell"].availability == "indisponible":
+                additional_missing_data.append(
+                    hazard_overrides["clay_shrink_swell"].data_unavailable_reason
+                    or "donnee RGA indisponible"
+                )
+
+        assessment = self.assessment_provider.assess_from_case(
+            nearest_case,
+            geocoded_address,
+            asset,
+            hazard_overrides=hazard_overrides,
+            summary_status=self._build_hybrid_summary(hazard_overrides),
+            additional_missing_data=additional_missing_data,
+        )
+        assessment.methodology_note = (
+            assessment.methodology_note
+            + " En mode reel, le geocodage provient d'IGN Geoplateforme et le RGA "
+            + "provient du zonage officiel Georisques 2026 lorsque la couche locale est disponible."
+        )
+        return assessment
+
+    def _build_hybrid_summary(self, hazard_overrides: dict[str, object]) -> str:
+        available_real_count = sum(
+            1
+            for hazard in hazard_overrides.values()
+            if getattr(hazard, "data_status", None) == "reelle"
+            and getattr(hazard, "availability", None) != "indisponible"
+        )
+        unavailable_count = sum(
+            1
+            for hazard in hazard_overrides.values()
+            if getattr(hazard, "availability", None) == "indisponible"
+        )
+        simulated_count = len(self.hazard_weights) - len(hazard_overrides)
+        return (
+            f"Analyse hybride - {available_real_count} alea reel disponible sur 6 "
+            f"({simulated_count} aleas encore simules, {unavailable_count} indisponible)."
+        )
+
+    def _build_unavailable_rga_assessment(self, reason: str) -> HazardAssessment:
+        confidence_score = 35.0
+        return HazardAssessment(
+            hazard_id="clay_shrink_swell",
+            hazard_name="Retrait-gonflement des argiles",
+            description="Classe officielle d'exposition au retrait-gonflement des argiles.",
+            applicable=True,
+            hazard_score=None,
+            exposure_score=None,
+            vulnerability_score=None,
+            adaptation_factor=None,
+            physical_risk_score=None,
+            qualitative_level="indisponible",
+            explanation=reason,
+            confidence_score=confidence_score,
+            confidence_level=classify_confidence_level(confidence_score),
+            data_status="reelle",
+            availability="indisponible",
+            period_reference="arrete du 9 janvier 2026",
+            geographic_resolution="zonage polygonal officiel",
+            source_metadata=DataSourceMetadata(
+                provider="Georisques",
+                source_name="Carte d'exposition au retrait-gonflement des argiles - version 2026",
+                reference_date="2026-01-09",
+                resolution="Zonage polygonal officiel",
+                data_status="reelle",
+                availability="indisponible",
+                confidence_level="faible",
+                url="https://www.georisques.gouv.fr/donnees/bases-de-donnees/retrait-gonflement-des-argiles-version-2026",
+                comment="La couche locale RGA n'est pas disponible dans cet environnement.",
+            ),
+            methodological_comment=(
+                "L'absence de couche RGA locale en mode reel n'est pas interpretee "
+                "comme un risque faible."
+            ),
+            data_unavailable_reason=reason,
+        )
+
+    @staticmethod
+    def _is_in_metropolitan_france(latitude: float, longitude: float) -> bool:
+        return 41.0 <= latitude <= 51.5 and -5.5 <= longitude <= 9.8

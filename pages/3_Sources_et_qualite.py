@@ -39,12 +39,12 @@ st.markdown(
     """
     <div class="auria-card">
         <h3>Lecture recommande</h3>
-        <p>Le MVP1 repose sur des donnees locales demonstratives
-        afin de garantir un fonctionnement immediat sans cle API
-        et sans dependance a un service externe.
-        Cette architecture permet de substituer progressivement
-        des sources officielles ou proprietaires
-        sans modifier l'interface utilisateur.</p>
+        <p>Le demonstrateur combine maintenant un geocodage reel IGN,
+        une chaine locale officielle RGA 2026 lorsque la couche preparee
+        est disponible, et cinq aleas encore simules pour conserver
+        un parcours complet de demonstration.</p>
+        <p>Le statut des donnees doit etre lu alea par alea.
+        Une analyse hybride n'est pas une analyse integralement reelle.</p>
     </div>
     """,
     unsafe_allow_html=True,

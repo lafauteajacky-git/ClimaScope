@@ -33,6 +33,13 @@ def render_warning_box() -> None:
 
 
 def render_summary_banner(assessment: PhysicalRiskAssessment) -> None:
+    counts = assessment.data_status_counts or {}
+    counts_line = (
+        f"{counts.get('reelle', 0)} reel(s) | "
+        f"{counts.get('estimee', 0)} estime(s) | "
+        f"{counts.get('simulee', 0)} simule(s) | "
+        f"{counts.get('indisponible', 0)} indisponible(s)"
+    )
     st.markdown(
         f"""
         <div class="auria-banner">
@@ -48,6 +55,7 @@ def render_summary_banner(assessment: PhysicalRiskAssessment) -> None:
             <div><strong>Precision geographique :</strong> {assessment.address.precision}</div>
             <div><strong>Date d'analyse :</strong> {assessment.analysis_date.isoformat()}</div>
             <div><strong>Statut des donnees :</strong> {assessment.data_status_summary}</div>
+            <div><strong>Synthese des statuts :</strong> {counts_line}</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -55,7 +63,24 @@ def render_summary_banner(assessment: PhysicalRiskAssessment) -> None:
 
 
 def render_hazard_card(hazard: HazardAssessment) -> None:
-    score_text = "Non concerne" if not hazard.applicable else f"{hazard.physical_risk_score}/100"
+    if not hazard.applicable:
+        score_text = "Non concerne"
+    elif hazard.physical_risk_score is None:
+        score_text = "Indisponible"
+    else:
+        score_text = f"{hazard.physical_risk_score}/100"
+
+    source_details = ""
+    if hazard.source_exposure_label:
+        source_details += (
+            f"<div style='margin-top:0.5rem;'><strong>Classe officielle :</strong> "
+            f"{hazard.source_exposure_label}</div>"
+        )
+    if hazard.data_unavailable_reason:
+        source_details += (
+            f"<div style='margin-top:0.5rem;'><strong>Motif :</strong> "
+            f"{hazard.data_unavailable_reason}</div>"
+        )
     st.markdown(
         f"""
         <div class="auria-kpi">
@@ -69,6 +94,10 @@ def render_hazard_card(hazard: HazardAssessment) -> None:
                 <strong>Statut :</strong> {hazard.data_status}
                 |
                 <strong>Disponibilite :</strong> {hazard.availability}
+            </div>
+            {source_details}
+            <div style="margin-top:0.5rem;">
+                <strong>Source :</strong> {hazard.source_metadata.source_name}
             </div>
             <div style="margin-top:0.5rem; font-size:0.92rem;">{hazard.explanation}</div>
         </div>
