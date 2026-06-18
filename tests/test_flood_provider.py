@@ -3,6 +3,9 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+from climate_monitor.infrastructure.repositories.spatial_hazard_repository import (
+    SpatialHazardRepositoryError,
+)
 from climate_monitor.models import AssetCharacteristics, GeocodedAddress
 from climate_monitor.pipelines.flood.run import run_pipeline
 from climate_monitor.providers.hazards import FloodSpatialHazardProvider
@@ -71,4 +74,19 @@ def test_flood_provider_handles_absence_of_coverage(tmp_path: Path) -> None:
         AssetCharacteristics(),
     )
     assert hazard.availability == "indisponible"
+    assert detail is None
+
+
+def test_flood_provider_handles_repository_failure(tmp_path: Path, monkeypatch) -> None:
+    root_dir = build_temp_project(tmp_path)
+    provider = FloodSpatialHazardProvider(root_dir)
+
+    def raise_lookup_error(_self, **_kwargs):
+        raise SpatialHazardRepositoryError("duckdb spatial indisponible")
+
+    monkeypatch.setattr(type(provider.repository), "find_at_point", raise_lookup_error)
+    hazard, detail = provider.assess(build_address(), AssetCharacteristics())
+
+    assert hazard.availability == "indisponible"
+    assert hazard.data_unavailable_reason == "duckdb spatial indisponible"
     assert detail is None

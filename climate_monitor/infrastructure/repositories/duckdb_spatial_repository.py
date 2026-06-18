@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import glob
 import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
 import duckdb
+import geopandas as gpd
+from shapely.geometry import Point
 
 from climate_monitor.domain import SpatialHazardOutput
 
@@ -16,11 +19,16 @@ from .spatial_hazard_repository import SpatialHazardRepositoryError
 class DuckDbSpatialRepository:
     root_dir: Path
     connection: duckdb.DuckDBPyConnection | None = field(default=None, init=False)
+    spatial_extension_loaded: bool = field(default=False, init=False)
 
     def _get_connection(self) -> duckdb.DuckDBPyConnection:
         if self.connection is None:
             self.connection = duckdb.connect()
-            self.connection.execute("LOAD spatial")
+            try:
+                self.connection.execute("LOAD spatial")
+                self.spatial_extension_loaded = True
+            except duckdb.Error:
+                self.spatial_extension_loaded = False
         return self.connection
 
     def find_at_point(
@@ -37,6 +45,14 @@ class DuckDbSpatialRepository:
             return []
 
         con = self._get_connection()
+        if not self.spatial_extension_loaded:
+            return self._find_at_point_with_geopandas(
+                parquet_target=parquet_target,
+                longitude=longitude,
+                latitude=latitude,
+                hazard_code=hazard_code,
+            )
+
         sql = """
             SELECT
                 spatial_id,
@@ -92,20 +108,7 @@ class DuckDbSpatialRepository:
             raise SpatialHazardRepositoryError(str(exc)) from exc
 
         columns = [description[0] for description in con.description]
-        records = []
-        for row in rows:
-            record = dict(zip(columns, row, strict=True))
-            geometry_json = record.pop("geometry_json")
-            if geometry_json:
-                record["geometry"] = json.loads(geometry_json)
-            record["created_at"] = self._to_datetime(record["created_at"])
-            attributes = record.get("attributes")
-            if isinstance(attributes, str):
-                record["attributes"] = json.loads(attributes)
-            elif attributes is None:
-                record["attributes"] = {}
-            records.append(SpatialHazardOutput(**record))
-        return records
+        return [self._build_output(dict(zip(columns, row, strict=True))) for row in rows]
 
     def _resolve_partition_target(
         self,
@@ -123,6 +126,56 @@ class DuckDbSpatialRepository:
         if department_code is None:
             return str(hazard_dir / "department=*/part-000.parquet")
         return hazard_dir / f"department={department_code}" / "part-000.parquet"
+
+    def _find_at_point_with_geopandas(
+        self,
+        parquet_target: Path | str,
+        longitude: float,
+        latitude: float,
+        hazard_code: str,
+    ) -> list[SpatialHazardOutput]:
+        point = Point(longitude, latitude)
+        records: list[SpatialHazardOutput] = []
+        for parquet_path in self._iter_parquet_files(parquet_target):
+            try:
+                layer = gpd.read_parquet(parquet_path)
+            except Exception as exc:  # pragma: no cover - backend-specific read errors
+                raise SpatialHazardRepositoryError(str(exc)) from exc
+            if layer.empty or "geometry" not in layer:
+                continue
+            if layer.crs is None:
+                raise SpatialHazardRepositoryError(
+                    f"CRS absent pour la couche Inondation: {parquet_path}"
+                )
+            point_series = gpd.GeoSeries([point], crs="EPSG:4326").to_crs(layer.crs)
+            point_in_layer_crs = point_series.iloc[0]
+            subset = layer[layer["hazard_code"] == hazard_code]
+            if subset.empty:
+                continue
+            matches = subset[subset.geometry.intersects(point_in_layer_crs)]
+            for _, row in matches.iterrows():
+                records.append(self._build_output(row.to_dict()))
+        return records
+
+    @staticmethod
+    def _iter_parquet_files(parquet_target: Path | str) -> list[Path]:
+        if isinstance(parquet_target, Path):
+            return [parquet_target]
+        return [Path(path) for path in sorted(glob.glob(parquet_target))]
+
+    def _build_output(self, record: dict) -> SpatialHazardOutput:
+        geometry_value = record.pop("geometry_json", None)
+        if geometry_value:
+            record["geometry"] = json.loads(geometry_value)
+        elif "geometry" in record and record["geometry"] is not None:
+            record["geometry"] = record["geometry"].__geo_interface__
+        record["created_at"] = self._to_datetime(record["created_at"])
+        attributes = record.get("attributes")
+        if isinstance(attributes, str):
+            record["attributes"] = json.loads(attributes)
+        elif attributes is None:
+            record["attributes"] = {}
+        return SpatialHazardOutput(**record)
 
     @staticmethod
     def _to_datetime(value) -> datetime:
