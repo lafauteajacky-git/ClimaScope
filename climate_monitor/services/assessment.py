@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from climate_monitor.models import (
     AddressInput,
@@ -10,13 +11,6 @@ from climate_monitor.models import (
     HazardAssessment,
     PhysicalRiskAssessment,
 )
-from climate_monitor.providers import DemoAssessmentProvider, FloodSpatialHazardProvider
-from climate_monitor.providers.geocoding import (
-    DemoGeocodingProvider,
-    GeocodingError,
-    IgnGeoplateformeGeocodingProvider,
-)
-from climate_monitor.providers.hazards import Rga2026Provider
 from climate_monitor.scoring import classify_confidence_level
 
 from .config import load_yaml
@@ -31,48 +25,30 @@ class AssessmentService:
     demo_data_path: Path = field(init=False)
     settings: Settings = field(init=False)
     geocode_cache: dict[tuple[str, str], object | None] = field(init=False, default_factory=dict)
-    demo_geocoder: DemoGeocodingProvider = field(init=False)
-    real_geocoder: IgnGeoplateformeGeocodingProvider | None = field(init=False)
-    assessment_provider: DemoAssessmentProvider = field(init=False)
-    flood_provider: FloodSpatialHazardProvider = field(init=False)
-    rga_provider: Rga2026Provider | None = field(init=False)
+    demo_geocoder: Any = field(init=False, default=None)
+    real_geocoder: Any = field(init=False, default=None)
+    assessment_provider: Any = field(init=False, default=None)
+    flood_provider: Any = field(init=False, default=None)
+    rga_provider: Any = field(init=False, default=None)
 
     def __post_init__(self) -> None:
         self.scoring_config = load_yaml(self.root_dir / "config" / "scoring.yml")
         self.hazard_weights = self.scoring_config["hazard_weights"]
         self.demo_data_path = self.root_dir / "data" / "demo" / "demo_cases.json"
         self.settings = Settings.from_env(self.root_dir)
-        self.demo_geocoder = DemoGeocodingProvider(self.demo_data_path)
-        self.real_geocoder = None
-        if (
-            self.settings.enable_real_geocoding
-            and self.settings.geocoding_provider == "ign_geoplateforme"
-        ):
-            self.real_geocoder = IgnGeoplateformeGeocodingProvider(
-                timeout_seconds=self.settings.geocoding_timeout_seconds,
-                max_results=self.settings.geocoding_max_results,
-                user_agent=self.settings.geocoding_user_agent,
-            )
-        self.assessment_provider = DemoAssessmentProvider(self.demo_data_path, self.hazard_weights)
-        self.flood_provider = FloodSpatialHazardProvider(self.root_dir)
-        self.rga_provider = None
-        if self.settings.enable_real_rga:
-            self.rga_provider = Rga2026Provider(
-                data_path=self.settings.rga_processed_path,
-                score_mapping=self.scoring_config["rga"]["source_classes"],
-            )
 
     def list_demo_addresses(self) -> list[str]:
-        return [case["display_name"] for case in self.assessment_provider.list_demo_cases()]
+        provider = self._get_assessment_provider()
+        return [case["display_name"] for case in provider.list_demo_cases()]
 
     def geocode(self, address: str, mode: str) -> tuple[bool, str, object | None]:
         try:
             result = self._geocode_cached(address, mode)
-        except GeocodingError as exc:
+        except self._get_geocoding_error_type() as exc:
             return False, str(exc), None
         if result is None:
             if mode == "real":
-                if not self.settings.enable_real_geocoding or self.real_geocoder is None:
+                if not self.settings.enable_real_geocoding or self._get_real_geocoder() is None:
                     return False, "Le geocodage reel IGN est desactive dans la configuration.", None
                 return (
                     False,
@@ -106,7 +82,7 @@ class AssessmentService:
         if not ok or geocoded is None:
             raise ValueError(message)
         if mode == "demo":
-            base_assessment = self.assessment_provider.assess(geocoded, asset)
+            base_assessment = self._get_assessment_provider().assess(geocoded, asset)
             return self._apply_flood_override(base_assessment, geocoded, asset, mode="demo")
         return self._assess_real_mode(geocoded, asset)
 
@@ -116,12 +92,13 @@ class AssessmentService:
             return self.geocode_cache[cache_key]
         address_input = AddressInput(input_address=address, mode=mode)
         if mode == "demo":
-            result = self.demo_geocoder.geocode(address_input)
+            result = self._get_demo_geocoder().geocode(address_input)
             self.geocode_cache[cache_key] = result
             return result
-        if self.real_geocoder is None:
+        real_geocoder = self._get_real_geocoder()
+        if real_geocoder is None:
             return None
-        result = self.real_geocoder.geocode(address_input)
+        result = real_geocoder.geocode(address_input)
         self.geocode_cache[cache_key] = result
         return result
 
@@ -130,24 +107,26 @@ class AssessmentService:
         geocoded_address,
         asset: AssetCharacteristics | None,
     ) -> PhysicalRiskAssessment:
-        nearest_case = self.assessment_provider.find_nearest_case(
+        assessment_provider = self._get_assessment_provider()
+        nearest_case = assessment_provider.find_nearest_case(
             geocoded_address.latitude,
             geocoded_address.longitude,
         )
         hazard_overrides = {}
         additional_missing_data: list[str] = []
-        if self.rga_provider is None:
+        rga_provider = self._get_rga_provider()
+        if rga_provider is None:
             hazard_overrides["clay_shrink_swell"] = self._build_unavailable_rga_assessment(
                 "Donnee RGA locale non configuree pour le mode reel."
             )
             additional_missing_data.append("donnee RGA locale non configuree")
         else:
-            vulnerability_score = self.assessment_provider.get_vulnerability_score(
+            vulnerability_score = assessment_provider.get_vulnerability_score(
                 nearest_case,
                 "clay_shrink_swell",
                 asset,
             )
-            hazard_overrides["clay_shrink_swell"] = self.rga_provider.assess(
+            hazard_overrides["clay_shrink_swell"] = rga_provider.assess(
                 geocoded_address=geocoded_address,
                 vulnerability_score=vulnerability_score,
                 adaptation_factor=1.0,
@@ -158,7 +137,7 @@ class AssessmentService:
                     or "donnee RGA indisponible"
                 )
 
-        assessment = self.assessment_provider.assess_from_case(
+        assessment = assessment_provider.assess_from_case(
             nearest_case,
             geocoded_address,
             asset,
@@ -181,12 +160,12 @@ class AssessmentService:
         asset: AssetCharacteristics | None,
         mode: str,
     ) -> PhysicalRiskAssessment:
-        flood_hazard, flood_detail = self.flood_provider.assess(geocoded_address, asset)
+        flood_hazard, flood_detail = self._get_flood_provider().assess(geocoded_address, asset)
         updated_hazards = []
         for hazard in assessment.hazard_assessments:
             updated_hazards.append(flood_hazard if hazard.hazard_id == "flood" else hazard)
 
-        global_score, global_level = self.assessment_provider.engine.compute_global_score(
+        global_score, global_level = self._get_assessment_provider().engine.compute_global_score(
             updated_hazards,
             self.hazard_weights,
         )
@@ -223,6 +202,66 @@ class AssessmentService:
                 "et autres aleas de demonstration."
             )
         return assessment
+
+    def _get_assessment_provider(self):
+        if self.assessment_provider is None:
+            from climate_monitor.providers.demo import DemoAssessmentProvider
+
+            self.assessment_provider = DemoAssessmentProvider(
+                self.demo_data_path,
+                self.hazard_weights,
+            )
+        return self.assessment_provider
+
+    def _get_demo_geocoder(self):
+        if self.demo_geocoder is None:
+            from climate_monitor.providers.geocoding import DemoGeocodingProvider
+
+            self.demo_geocoder = DemoGeocodingProvider(self.demo_data_path)
+        return self.demo_geocoder
+
+    def _get_real_geocoder(self):
+        if self.real_geocoder is not None:
+            return self.real_geocoder
+        if not (
+            self.settings.enable_real_geocoding
+            and self.settings.geocoding_provider == "ign_geoplateforme"
+        ):
+            return None
+        from climate_monitor.providers.geocoding import IgnGeoplateformeGeocodingProvider
+
+        self.real_geocoder = IgnGeoplateformeGeocodingProvider(
+            timeout_seconds=self.settings.geocoding_timeout_seconds,
+            max_results=self.settings.geocoding_max_results,
+            user_agent=self.settings.geocoding_user_agent,
+        )
+        return self.real_geocoder
+
+    def _get_flood_provider(self):
+        if self.flood_provider is None:
+            from climate_monitor.providers.hazards import FloodSpatialHazardProvider
+
+            self.flood_provider = FloodSpatialHazardProvider(self.root_dir)
+        return self.flood_provider
+
+    def _get_rga_provider(self):
+        if self.rga_provider is not None:
+            return self.rga_provider
+        if not self.settings.enable_real_rga:
+            return None
+        from climate_monitor.providers.hazards import Rga2026Provider
+
+        self.rga_provider = Rga2026Provider(
+            data_path=self.settings.rga_processed_path,
+            score_mapping=self.scoring_config["rga"]["source_classes"],
+        )
+        return self.rga_provider
+
+    @staticmethod
+    def _get_geocoding_error_type():
+        from climate_monitor.providers.geocoding import GeocodingError
+
+        return GeocodingError
 
     def _build_hybrid_summary(self, hazard_overrides: dict[str, object]) -> str:
         available_real_count = sum(

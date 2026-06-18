@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import pandas as pd
 import streamlit as st
 
 from climate_monitor.models import HazardAssessment, PhysicalRiskAssessment
@@ -134,6 +133,8 @@ def render_flood_detail_section(hazard: HazardAssessment) -> None:
 
     mechanisms = details.get("mechanisms") or {}
     if mechanisms:
+        import pandas as pd
+
         rows = []
         for mechanism_code, payload in mechanisms.items():
             rows.append(

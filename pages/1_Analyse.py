@@ -5,8 +5,6 @@ from pathlib import Path
 import streamlit as st
 
 from climate_monitor.models import AssetCharacteristics
-from climate_monitor.services.assessment import AssessmentService
-from climate_monitor.ui.charts import build_contribution_chart, build_risk_confidence_matrix
 from climate_monitor.ui.components import (
     apply_global_styles,
     render_flood_detail_section,
@@ -14,13 +12,19 @@ from climate_monitor.ui.components import (
     render_summary_banner,
     render_warning_box,
 )
-from climate_monitor.ui.map import build_geocoded_address_map, build_map
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
-service = AssessmentService(ROOT_DIR)
+
+
+@st.cache_resource(show_spinner=False)
+def get_assessment_service():
+    from climate_monitor.services.assessment import AssessmentService
+
+    return AssessmentService(ROOT_DIR)
 
 st.set_page_config(page_title="Analyse d'une adresse", layout="wide")
 apply_global_styles()
+service = get_assessment_service()
 
 st.title("Analyse d'une adresse")
 render_warning_box()
@@ -195,6 +199,8 @@ if mode == "real" and geocoded_address:
         geocoding_lines.append("</div>")
         st.markdown("".join(geocoding_lines), unsafe_allow_html=True)
     with map_col:
+        from climate_monitor.ui.map import build_geocoded_address_map
+
         st.pydeck_chart(build_geocoded_address_map(geocoded_address), use_container_width=True)
         st.caption("Cette carte correspond uniquement au point geocode saisi par l'utilisateur.")
 
@@ -227,6 +233,8 @@ if assessment:
 
     map_col, side_col = st.columns([1.2, 0.8], gap="large")
     with map_col:
+        from climate_monitor.ui.map import build_map
+
         st.subheader("Carte de localisation et couches de risque")
         applicable_hazard_ids = [hazard.hazard_id for hazard in assessment.hazard_assessments]
         visible_hazards = st.multiselect(
@@ -266,9 +274,13 @@ if assessment:
 
     chart_col, matrix_col = st.columns(2, gap="large")
     with chart_col:
+        from climate_monitor.ui.charts import build_contribution_chart
+
         st.subheader("Contribution des aleas")
         st.plotly_chart(build_contribution_chart(assessment), use_container_width=True)
     with matrix_col:
+        from climate_monitor.ui.charts import build_risk_confidence_matrix
+
         st.subheader("Matrice risque / confiance")
         st.plotly_chart(build_risk_confidence_matrix(assessment), use_container_width=True)
 
