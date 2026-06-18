@@ -81,10 +81,18 @@ class AssessmentService:
         ok, message, geocoded = self.geocode(address, mode)
         if not ok or geocoded is None:
             raise ValueError(message)
-        if mode == "demo":
-            base_assessment = self._get_assessment_provider().assess(geocoded, asset)
-            return self._apply_flood_override(base_assessment, geocoded, asset, mode="demo")
-        return self._assess_real_mode(geocoded, asset)
+        try:
+            if mode == "demo":
+                base_assessment = self._get_assessment_provider().assess(geocoded, asset)
+                return self._apply_flood_override(base_assessment, geocoded, asset, mode="demo")
+            return self._assess_real_mode(geocoded, asset)
+        except Exception as exc:
+            return self._build_fallback_assessment(
+                geocoded_address=geocoded,
+                asset=asset,
+                mode=mode,
+                technical_reason=str(exc),
+            )
 
     def _geocode_cached(self, address: str, mode: str):
         cache_key = (address.strip().lower(), mode)
@@ -126,11 +134,16 @@ class AssessmentService:
                 "clay_shrink_swell",
                 asset,
             )
-            hazard_overrides["clay_shrink_swell"] = rga_provider.assess(
-                geocoded_address=geocoded_address,
-                vulnerability_score=vulnerability_score,
-                adaptation_factor=1.0,
-            )
+            try:
+                hazard_overrides["clay_shrink_swell"] = rga_provider.assess(
+                    geocoded_address=geocoded_address,
+                    vulnerability_score=vulnerability_score,
+                    adaptation_factor=1.0,
+                )
+            except Exception as exc:
+                hazard_overrides["clay_shrink_swell"] = self._build_unavailable_rga_assessment(
+                    f"Donnee RGA temporairement indisponible: {exc}"
+                )
             if hazard_overrides["clay_shrink_swell"].availability == "indisponible":
                 additional_missing_data.append(
                     hazard_overrides["clay_shrink_swell"].data_unavailable_reason
@@ -201,6 +214,79 @@ class AssessmentService:
                 "Analyse demo avec base spatiale Inondation simulee "
                 "et autres aleas de demonstration."
             )
+        return assessment
+
+    def _build_fallback_assessment(
+        self,
+        geocoded_address,
+        asset: AssetCharacteristics | None,
+        mode: str,
+        technical_reason: str,
+    ) -> PhysicalRiskAssessment:
+        assessment_provider = self._get_assessment_provider()
+        if mode == "demo":
+            base_assessment = assessment_provider.assess(geocoded_address, asset)
+            return self._replace_hazard_and_refresh(
+                base_assessment,
+                self._build_unavailable_flood_assessment(
+                    f"Module Inondation indisponible: {technical_reason}"
+                ),
+                additional_missing_data=[f"incident technique analyse: {technical_reason}"],
+                status_suffix="Analyse demonstration avec incident technique sur un module.",
+            )
+
+        nearest_case = assessment_provider.find_nearest_case(
+            geocoded_address.latitude,
+            geocoded_address.longitude,
+        )
+        fallback_assessment = assessment_provider.assess_from_case(
+            nearest_case,
+            geocoded_address,
+            asset,
+            hazard_overrides={
+                "clay_shrink_swell": self._build_unavailable_rga_assessment(
+                    f"Donnee RGA temporairement indisponible: {technical_reason}"
+                ),
+                "flood": self._build_unavailable_flood_assessment(
+                    f"Module Inondation indisponible: {technical_reason}"
+                ),
+            },
+            summary_status=(
+                "Analyse hybride degradee - certaines donnees reelles "
+                "sont temporairement indisponibles dans cet environnement."
+            ),
+            additional_missing_data=[f"incident technique analyse: {technical_reason}"],
+        )
+        return fallback_assessment
+
+    def _replace_hazard_and_refresh(
+        self,
+        assessment: PhysicalRiskAssessment,
+        replacement_hazard: HazardAssessment,
+        additional_missing_data: list[str],
+        status_suffix: str,
+    ) -> PhysicalRiskAssessment:
+        updated_hazards = [
+            replacement_hazard if hazard.hazard_id == replacement_hazard.hazard_id else hazard
+            for hazard in assessment.hazard_assessments
+        ]
+        global_score, global_level = self._get_assessment_provider().engine.compute_global_score(
+            updated_hazards,
+            self.hazard_weights,
+        )
+        assessment.hazard_assessments = updated_hazards
+        assessment.global_score = global_score
+        assessment.global_level = global_level
+        assessment.data_status_counts = {
+            "reelle": sum(1 for hazard in updated_hazards if hazard.data_status == "reelle"),
+            "estimee": sum(1 for hazard in updated_hazards if hazard.data_status == "estimee"),
+            "simulee": sum(1 for hazard in updated_hazards if hazard.data_status == "simulee"),
+            "indisponible": sum(
+                1 for hazard in updated_hazards if hazard.availability == "indisponible"
+            ),
+        }
+        assessment.missing_data = sorted(set(assessment.missing_data + additional_missing_data))
+        assessment.data_status_summary = status_suffix
         return assessment
 
     def _get_assessment_provider(self):
@@ -315,6 +401,46 @@ class AssessmentService:
             methodological_comment=(
                 "L'absence de couche RGA locale en mode reel n'est pas interpretee "
                 "comme un risque faible."
+            ),
+            data_unavailable_reason=reason,
+        )
+
+    def _build_unavailable_flood_assessment(self, reason: str) -> HazardAssessment:
+        confidence_score = 28.0
+        return HazardAssessment(
+            hazard_id="flood",
+            hazard_name="Inondation",
+            description="Score composite Inondation pre-calcule hors Streamlit.",
+            applicable=True,
+            hazard_score=None,
+            exposure_score=None,
+            vulnerability_score=None,
+            adaptation_factor=None,
+            physical_risk_score=None,
+            qualitative_level="indisponible",
+            explanation=(
+                "Le module Inondation est temporairement indisponible "
+                "dans cet environnement."
+            ),
+            confidence_score=confidence_score,
+            confidence_level=classify_confidence_level(confidence_score),
+            data_status="simulee",
+            availability="indisponible",
+            period_reference="jeu local de demonstration",
+            geographic_resolution="partition GeoParquet locale",
+            source_metadata=DataSourceMetadata(
+                provider="Climate Exposure Monitor",
+                source_name="Base spatiale Inondation locale",
+                reference_date="2026-06-17",
+                resolution="GeoParquet partitionne",
+                data_status="simulee",
+                availability="indisponible",
+                confidence_level="faible",
+                comment="Le module Inondation n'a pas pu produire un resultat fiable.",
+            ),
+            methodological_comment=(
+                "L'indisponibilite technique du module Inondation n'est pas "
+                "interpretee comme un risque faible."
             ),
             data_unavailable_reason=reason,
         )
