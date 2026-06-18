@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import glob
 import json
+import math
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -169,6 +170,7 @@ class DuckDbSpatialRepository:
             record["geometry"] = json.loads(geometry_value)
         elif "geometry" in record and record["geometry"] is not None:
             record["geometry"] = record["geometry"].__geo_interface__
+        record = {key: self._normalize_value(value) for key, value in record.items()}
         record["created_at"] = self._to_datetime(record["created_at"])
         attributes = record.get("attributes")
         if isinstance(attributes, str):
@@ -176,6 +178,21 @@ class DuckDbSpatialRepository:
         elif attributes is None:
             record["attributes"] = {}
         return SpatialHazardOutput(**record)
+
+    @staticmethod
+    def _normalize_value(value):
+        if value is None:
+            return None
+        if hasattr(value, "item") and not isinstance(value, (str, bytes, dict, list, tuple)):
+            try:
+                value = value.item()
+            except Exception:
+                pass
+        if isinstance(value, float) and math.isnan(value):
+            return None
+        if str(type(value)).endswith("NAType'>"):
+            return None
+        return value
 
     @staticmethod
     def _to_datetime(value) -> datetime:

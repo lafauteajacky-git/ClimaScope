@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import math
 import shutil
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -52,3 +54,52 @@ def test_duckdb_repository_lookup_on_generated_output(tmp_path: Path) -> None:
     rows = repository.find_at_point(4.8365, 45.7483, "flood", "69")
     assert len(rows) == 2
     assert {row.mechanism_code for row in rows} == {"river_overflow", "surface_runoff"}
+
+
+def test_repository_normalizes_nan_values_in_fallback_output(tmp_path: Path) -> None:
+    repository = DuckDbSpatialRepository(tmp_path)
+    output = repository._build_output(
+        {
+            "spatial_id": "demo-spatial-id",
+            "geometry": None,
+            "department_code": "69",
+            "hazard_code": "flood",
+            "mechanism_code": "river_overflow",
+            "scenario_type": "current",
+            "scenario_id": None,
+            "applicable": True,
+            "available": True,
+            "coverage_status": "covered",
+            "hazard_score": 80.0,
+            "hazard_confidence_score": 75.0,
+            "frequency_score": 100.0,
+            "depth_score": 65.0,
+            "dynamics_score": 60.0,
+            "duration_score": 40.0,
+            "return_period_years": 20.0,
+            "depth_min_m": 0.4,
+            "depth_max_m": 1.2,
+            "velocity_class": "medium",
+            "duration_class": "between_6h_and_24h",
+            "water_type": "river",
+            "source_class": "inondation forte",
+            "source_name": "demo_data",
+            "source_date": "2026-06-17",
+            "source_resolution_m": 10.0,
+            "native_resolution_m": 10.0,
+            "effective_resolution_m": 10.0,
+            "data_status": "simulee",
+            "methodology_version": "FLOOD-MVP1-1.0.0",
+            "data_version": "flood-demo-2026.06",
+            "config_version": "flood-config-1.0.0",
+            "created_at": datetime.now(UTC),
+            "source_regulatory_zone": math.nan,
+            "official_hazard_class": math.nan,
+            "dominant_source": math.nan,
+            "attributes": {"frequency_class": "frequent"},
+        }
+    )
+
+    assert output.source_regulatory_zone is None
+    assert output.official_hazard_class is None
+    assert output.dominant_source is None

@@ -99,6 +99,45 @@ class FloodSpatialHazardProvider:
                 data_unavailable_reason=str(exc),
             )
             return unavailable, None
+        except Exception as exc:
+            unavailable = HazardAssessment(
+                hazard_id="flood",
+                hazard_name="Inondation",
+                description="Score composite Inondation pre-calcule hors Streamlit.",
+                applicable=True,
+                hazard_score=None,
+                exposure_score=None,
+                vulnerability_score=None,
+                adaptation_factor=None,
+                physical_risk_score=None,
+                qualitative_level="indisponible",
+                explanation="Le lookup spatial Inondation local est temporairement indisponible.",
+                confidence_score=28,
+                confidence_level="faible",
+                data_status="simulee",
+                availability="indisponible",
+                period_reference="jeu local de demonstration",
+                geographic_resolution="partition GeoParquet locale",
+                source_metadata=DataSourceMetadata(
+                    provider="Climate Exposure Monitor",
+                    source_name="Base spatiale Inondation locale",
+                    reference_date="2026-06-17",
+                    resolution="GeoParquet partitionne",
+                    data_status="simulee",
+                    availability="indisponible",
+                    confidence_level="faible",
+                    comment=(
+                        "Le moteur spatial local n'a pas pu interroger la base "
+                        "Inondation dans cet environnement."
+                    ),
+                ),
+                methodological_comment=(
+                    "L'indisponibilite technique du moteur spatial n'est pas "
+                    "interpretee comme un risque faible."
+                ),
+                data_unavailable_reason=f"erreur technique du provider Inondation: {exc}",
+            )
+            return unavailable, None
         if not outputs:
             unavailable = HazardAssessment(
                 hazard_id="flood",
