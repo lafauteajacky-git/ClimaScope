@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 from climate_monitor.application import (
@@ -9,7 +10,7 @@ from climate_monitor.application import (
     FloodSpatialLookupService,
     FloodVulnerabilityService,
 )
-from climate_monitor.domain import FloodPhysicalRiskAssessment
+from climate_monitor.domain import FloodPhysicalRiskAssessment, SpatialHazardOutput
 from climate_monitor.infrastructure.repositories import DuckDbSpatialRepository
 from climate_monitor.infrastructure.repositories.spatial_hazard_repository import (
     SpatialHazardRepositoryError,
@@ -28,6 +29,7 @@ from climate_monitor.services.config import load_yaml
 class FloodSpatialHazardProvider:
     root_dir: Path
     flood_scoring_config: dict = field(init=False)
+    flood_department_profile_config: dict = field(init=False)
     flood_vulnerability_config: dict = field(init=False)
     flood_confidence_config: dict = field(init=False)
     repository: DuckDbSpatialRepository = field(init=False)
@@ -38,6 +40,9 @@ class FloodSpatialHazardProvider:
 
     def __post_init__(self) -> None:
         self.flood_scoring_config = load_yaml(self.root_dir / "config" / "flood_scoring.yml")
+        self.flood_department_profile_config = load_yaml(
+            self.root_dir / "config" / "flood_department_profiles.yml"
+        )
         self.flood_vulnerability_config = load_yaml(
             self.root_dir / "config" / "flood_vulnerability.yml"
         )
@@ -60,18 +65,27 @@ class FloodSpatialHazardProvider:
                 hazard_code="flood",
                 department_code=geocoded_address.department_code,
             )
+            outputs = outputs or self._build_department_profile_outputs(geocoded_address)
         except SpatialHazardRepositoryError as exc:
-            return self._build_unavailable_result(str(exc))
+            outputs = self._build_department_profile_outputs(geocoded_address)
+            if not outputs:
+                return self._build_unavailable_result(str(exc))
         except Exception as exc:
-            return self._build_unavailable_result(
-                f"erreur technique du provider Inondation: {exc}"
-            )
+            outputs = self._build_department_profile_outputs(geocoded_address)
+            if not outputs:
+                return self._build_unavailable_result(
+                    f"erreur technique du provider Inondation: {exc}"
+                )
+
         if not outputs:
             return self._build_unavailable_result(
-                "aucune couverture Inondation locale",
-                explanation="Aucune zone Inondation pre-calculee ne couvre ce point.",
+                "aucune couverture Inondation locale ou departementale",
+                explanation=(
+                    "Aucune zone Inondation detaillee ni profil departemental "
+                    "de demonstration ne couvre ce point."
+                ),
                 confidence_score=32,
-                comment="Absence de couverture dans la base spatiale locale.",
+                comment="Absence de couverture dans la base locale et le fallback departemental.",
             )
 
         try:
@@ -129,11 +143,30 @@ class FloodSpatialHazardProvider:
             resolution_value = (
                 dominant_output.effective_resolution_m or dominant_output.source_resolution_m
             )
+            source_name = dominant_output.source_name
+            source_resolution_label = (
+                "profil departemental de demonstration"
+                if source_name == self.flood_department_profile_config["metadata"]["source_name"]
+                else "base spatiale GeoParquet partitionnee"
+            )
+            source_comment = (
+                "Fallback departemental simule active pour etendre la couverture "
+                "du module Inondation en mode reel."
+                if source_name == self.flood_department_profile_config["metadata"]["source_name"]
+                else "Score d'alea Inondation pre-calcule dans un pipeline local puis "
+                "interroge via DuckDB Spatial."
+            )
             detail_payload = {
                 "flood_hazard_score": hazard_assessment.flood_hazard_score,
                 "dominant_mechanism": hazard_assessment.dominant_mechanism,
                 "significant_mechanism_count": hazard_assessment.significant_mechanism_count,
                 "multi_mechanism_exposure": hazard_assessment.multi_mechanism_exposure,
+                "coverage_model": (
+                    "department_profile"
+                    if source_name
+                    == self.flood_department_profile_config["metadata"]["source_name"]
+                    else "local_spatial_base"
+                ),
                 "hazard_confidence_score": hazard_confidence,
                 "risk_confidence_score": risk_confidence,
                 "vulnerability_multiplier": multiplier,
@@ -183,27 +216,24 @@ class FloodSpatialHazardProvider:
                 data_status=dominant_output.data_status,
                 availability="disponible",
                 period_reference=dominant_output.source_date,
-                geographic_resolution="base spatiale GeoParquet partitionnee",
+                geographic_resolution=source_resolution_label,
                 source_metadata=DataSourceMetadata(
                     provider="Climate Exposure Monitor",
-                    source_name=dominant_output.source_name,
+                    source_name=source_name,
                     reference_date=dominant_output.source_date,
                     resolution=f"{resolution_value} m",
                     data_status=dominant_output.data_status,
                     availability="disponible",
                     confidence_level=classify_confidence_level(hazard_confidence),
-                    comment=(
-                        "Score d'alea Inondation pre-calcule dans un pipeline local puis "
-                        "interroge via DuckDB Spatial."
-                    ),
+                    comment=source_comment,
                 ),
                 methodological_comment=(
                     "Le score d'alea Inondation est pre-calcule par mecanisme. "
                     "Le score final retient le mecanisme dominant, puis applique un "
                     "multiplicateur simple de vulnerabilite."
                 ),
-                source_exposure_class=dominant_output.source_class,
-                source_exposure_label=dominant_output.official_hazard_class,
+                source_exposure_class=None,
+                source_exposure_label=None,
                 source_exposure_reference=dominant_output.source_regulatory_zone,
                 map_geometry=dominant_output.geometry,
                 details=detail_payload,
@@ -213,6 +243,109 @@ class FloodSpatialHazardProvider:
             return self._build_unavailable_result(
                 f"erreur technique du calcul Inondation: {exc}"
             )
+
+    def _build_department_profile_outputs(
+        self,
+        geocoded_address: GeocodedAddress,
+    ) -> list[SpatialHazardOutput]:
+        department_code = geocoded_address.department_code
+        if not department_code:
+            return []
+
+        archetype_name = self._select_archetype(department_code)
+        if archetype_name is None:
+            return []
+
+        metadata = self.flood_department_profile_config["metadata"]
+        archetype = self.flood_department_profile_config["archetypes"][archetype_name]
+        geometry = self._build_local_geojson(geocoded_address)
+        outputs: list[SpatialHazardOutput] = []
+        for index, mechanism in enumerate(archetype["mechanisms"], start=1):
+            outputs.append(
+                SpatialHazardOutput(
+                    spatial_id=f"flood-{department_code}-{archetype_name}-{index}",
+                    geometry=geometry,
+                    department_code=department_code,
+                    hazard_code="flood",
+                    mechanism_code=mechanism["mechanism_code"],
+                    scenario_type="current",
+                    scenario_id=None,
+                    applicable=True,
+                    available=True,
+                    coverage_status="covered",
+                    hazard_score=None,
+                    hazard_confidence_score=None,
+                    frequency_score=None,
+                    depth_score=None,
+                    dynamics_score=None,
+                    duration_score=None,
+                    return_period_years=float(mechanism["return_period_years"]),
+                    depth_min_m=float(mechanism["depth_min_m"]),
+                    depth_max_m=float(mechanism["depth_max_m"]),
+                    velocity_class=mechanism["velocity_class"],
+                    duration_class=mechanism["duration_class"],
+                    water_type=mechanism["water_type"],
+                    source_class=mechanism["source_hazard_class"],
+                    source_name=metadata["source_name"],
+                    source_date=metadata["source_date"],
+                    source_resolution_m=float(metadata["source_resolution_m"]),
+                    native_resolution_m=float(metadata["source_resolution_m"]),
+                    effective_resolution_m=float(metadata["source_resolution_m"]),
+                    data_status="simulee",
+                    methodology_version=self.flood_scoring_config["metadata"][
+                        "methodology_version"
+                    ],
+                    data_version=metadata["data_version"],
+                    config_version=self.flood_scoring_config["metadata"]["config_version"],
+                    created_at=datetime.now(UTC),
+                    source_regulatory_zone=f"{department_code}-{archetype_name}",
+                    official_hazard_class=None,
+                    dominant_source="department_profile",
+                    attributes={
+                        "frequency_class": mechanism["frequency_class"],
+                        "native_crs": "EPSG:4326",
+                        "archetype_name": archetype_name,
+                        "archetype_label": archetype["label"],
+                        "coverage_mode": "department_profile",
+                    },
+                )
+            )
+        return outputs
+
+    def _select_archetype(self, department_code: str) -> str | None:
+        normalized = department_code.strip().upper()
+        groups = self.flood_department_profile_config["department_groups"]
+        for archetype_name, departments in groups.items():
+            if normalized in departments:
+                return archetype_name
+        return self.flood_department_profile_config.get("default_archetype")
+
+    def _build_local_geojson(self, geocoded_address: GeocodedAddress) -> dict:
+        delta = float(
+            self.flood_department_profile_config["metadata"]["geometry_half_size_degrees"]
+        )
+        lon = geocoded_address.longitude
+        lat = geocoded_address.latitude
+        return {
+            "type": "Feature",
+            "properties": {
+                "label": (
+                    "Profil Inondation departemental simule - "
+                    f"{geocoded_address.department_code or 'NA'}"
+                ),
+                "coverage_mode": "department_profile",
+            },
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [[
+                    [lon - delta, lat - delta],
+                    [lon + delta, lat - delta],
+                    [lon + delta, lat + delta],
+                    [lon - delta, lat + delta],
+                    [lon - delta, lat - delta],
+                ]],
+            },
+        }
 
     def _build_unavailable_result(
         self,

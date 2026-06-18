@@ -33,6 +33,21 @@ def build_real_geocoded_address() -> GeocodedAddress:
     )
 
 
+def build_hauts_de_seine_address() -> GeocodedAddress:
+    return GeocodedAddress(
+        normalized_address="26 Rue Auber, 92120 Montrouge, France",
+        latitude=48.8162,
+        longitude=2.3137,
+        precision="adresse",
+        provider="IGN Geoplateforme",
+        confidence_score=96,
+        city="Montrouge",
+        postcode="92120",
+        department_code="92",
+        provider_kind="ign_geoplateforme",
+    )
+
+
 def test_assessment_service_returns_degraded_demo_assessment_when_flood_fails(
     monkeypatch,
 ) -> None:
@@ -83,3 +98,30 @@ def test_assessment_service_returns_unavailable_rga_when_real_rga_fails(
     )
     assert clay.availability == "indisponible"
     assert "provider rga indisponible" in (clay.data_unavailable_reason or "")
+
+
+def test_assessment_service_extends_flood_to_department_92(monkeypatch) -> None:
+    service = AssessmentService(ROOT_DIR)
+    geocoded = build_hauts_de_seine_address()
+    monkeypatch.setattr(
+        type(service),
+        "geocode",
+        lambda self, address, mode: (True, "ok", geocoded),
+    )
+    monkeypatch.setattr(
+        type(service),
+        "_get_rga_provider",
+        lambda self: None,
+    )
+
+    assessment = service.assess(
+        "26 Rue Auber, 92120 Montrouge",
+        "real",
+        AssetCharacteristics(),
+    )
+
+    flood = next(hazard for hazard in assessment.hazard_assessments if hazard.hazard_id == "flood")
+    assert flood.availability == "disponible"
+    assert flood.data_status == "simulee"
+    assert flood.details is not None
+    assert flood.details["coverage_model"] == "department_profile"

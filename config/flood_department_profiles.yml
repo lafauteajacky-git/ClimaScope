@@ -1,0 +1,171 @@
+metadata:
+  data_version: "flood-department-demo-2026.06"
+  source_name: "Profil departemental Inondation de demonstration"
+  source_date: "2026-06-18"
+  source_resolution_m: 5000
+  geometry_half_size_degrees: 0.012
+
+archetypes:
+  idf_dense_urban:
+    label: "Profil urbain dense"
+    mechanisms:
+      - mechanism_code: surface_runoff
+        return_period_years: 100
+        frequency_class: medium
+        depth_min_m: 0.10
+        depth_max_m: 0.45
+        velocity_class: medium
+        duration_class: between_6h_and_24h
+        water_type: pluvial
+        source_hazard_class: "Ruissellement urbain modere"
+      - mechanism_code: groundwater_rise
+        return_period_years: 300
+        frequency_class: medium
+        depth_min_m: 0.00
+        depth_max_m: 0.18
+        velocity_class: slow
+        duration_class: more_than_3d
+        water_type: groundwater
+        source_hazard_class: "Remontee de nappe faible a moderee"
+
+  major_river_corridor:
+    label: "Profil fluvial majeur"
+    mechanisms:
+      - mechanism_code: river_overflow
+        return_period_years: 20
+        frequency_class: frequent
+        depth_min_m: 0.60
+        depth_max_m: 1.40
+        velocity_class: medium
+        duration_class: between_1d_and_3d
+        water_type: river
+        source_hazard_class: "Debordement de cours d'eau significatif"
+      - mechanism_code: surface_runoff
+        return_period_years: 100
+        frequency_class: medium
+        depth_min_m: 0.15
+        depth_max_m: 0.45
+        velocity_class: medium
+        duration_class: between_6h_and_24h
+        water_type: pluvial
+        source_hazard_class: "Ruissellement secondaire"
+
+  mediterranean_flash:
+    label: "Profil mediterraneen a crues rapides"
+    mechanisms:
+      - mechanism_code: surface_runoff
+        return_period_years: 100
+        frequency_class: medium
+        depth_min_m: 0.20
+        depth_max_m: 0.65
+        velocity_class: fast
+        duration_class: less_than_6h
+        water_type: pluvial
+        source_hazard_class: "Ruissellement rapide"
+      - mechanism_code: river_overflow
+        return_period_years: 100
+        frequency_class: medium
+        depth_min_m: 0.25
+        depth_max_m: 0.70
+        velocity_class: medium
+        duration_class: between_6h_and_24h
+        water_type: river
+        source_hazard_class: "Crue rapide"
+
+  atlantic_estuarial:
+    label: "Profil atlantique et estuarien"
+    mechanisms:
+      - mechanism_code: river_overflow
+        return_period_years: 20
+        frequency_class: frequent
+        depth_min_m: 0.45
+        depth_max_m: 1.10
+        velocity_class: medium
+        duration_class: between_1d_and_3d
+        water_type: estuarial
+        source_hazard_class: "Debordement estuarien significatif"
+      - mechanism_code: groundwater_rise
+        return_period_years: 300
+        frequency_class: medium
+        depth_min_m: 0.10
+        depth_max_m: 0.35
+        velocity_class: slow
+        duration_class: more_than_3d
+        water_type: groundwater
+        source_hazard_class: "Remontee de nappe moderee"
+
+  southwest_groundwater:
+    label: "Profil plaine et nappe"
+    mechanisms:
+      - mechanism_code: groundwater_rise
+        return_period_years: 300
+        frequency_class: medium
+        depth_min_m: 0.10
+        depth_max_m: 0.30
+        velocity_class: slow
+        duration_class: more_than_3d
+        water_type: groundwater
+        source_hazard_class: "Remontee de nappe moderee"
+      - mechanism_code: surface_runoff
+        return_period_years: 100
+        frequency_class: medium
+        depth_min_m: 0.05
+        depth_max_m: 0.25
+        velocity_class: medium
+        duration_class: less_than_6h
+        water_type: pluvial
+        source_hazard_class: "Ruissellement diffus"
+
+  alpine_torrent:
+    label: "Profil montagne et torrent"
+    mechanisms:
+      - mechanism_code: surface_runoff
+        return_period_years: 100
+        frequency_class: medium
+        depth_min_m: 0.15
+        depth_max_m: 0.50
+        velocity_class: fast
+        duration_class: less_than_6h
+        water_type: pluvial
+        source_hazard_class: "Ruissellement torrentiel"
+      - mechanism_code: river_overflow
+        return_period_years: 100
+        frequency_class: medium
+        depth_min_m: 0.30
+        depth_max_m: 0.80
+        velocity_class: fast
+        duration_class: between_6h_and_24h
+        water_type: river
+        source_hazard_class: "Crue torrentielle"
+
+  generic_inland:
+    label: "Profil interieur de demonstration"
+    mechanisms:
+      - mechanism_code: surface_runoff
+        return_period_years: 100
+        frequency_class: medium
+        depth_min_m: 0.05
+        depth_max_m: 0.25
+        velocity_class: slow
+        duration_class: less_than_6h
+        water_type: pluvial
+        source_hazard_class: "Ruissellement modere"
+      - mechanism_code: river_overflow
+        return_period_years: 300
+        frequency_class: medium
+        depth_min_m: 0.20
+        depth_max_m: 0.55
+        velocity_class: medium
+        duration_class: between_6h_and_24h
+        water_type: river
+        source_hazard_class: "Debordement local modere"
+
+department_groups:
+  idf_dense_urban: ["75", "77", "78", "91", "92", "93", "94", "95"]
+  major_river_corridor: ["21", "25", "27", "38", "42", "45", "49", "54", "57", "67", "68", "69", "71", "76"]
+  mediterranean_flash: ["2A", "2B", "06", "11", "13", "30", "34", "66", "83", "84"]
+  atlantic_estuarial: ["17", "22", "29", "33", "35", "40", "44", "50", "56", "85"]
+  southwest_groundwater: ["24", "31", "32", "47", "64", "65", "82"]
+  alpine_torrent: ["01", "04", "05", "07", "26", "73", "74"]
+
+default_archetype: "generic_inland"

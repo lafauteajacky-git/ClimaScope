@@ -69,7 +69,8 @@ Le depot couvre maintenant :
 
 - saisie libre d'une adresse en France metropolitaine ;
 - geocodage via IGN Geoplateforme ;
-- lookup Inondation dans la base spatiale locale ;
+- lookup Inondation dans la base spatiale locale, avec fallback departemental simule
+  quand la couverture locale detaillee n'existe pas encore ;
 - lookup RGA dans la couche preparee localement ;
 - autres aleas encore simules.
 
@@ -222,7 +223,9 @@ ruff check .
 
 ## Donnees encore simulees
 
-- la base Inondation actuelle du depot ;
+- la base Inondation detaillee actuelle du depot ;
+- les profils Inondation departementaux de demonstration utilises pour etendre
+  la couverture en mode reel ;
 - les aleas chaleur, secheresse, feux de foret et submersion marine ;
 - les impacts bancaires qualitatifs ;
 - les hypotheses de conversion internes.

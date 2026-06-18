@@ -18,6 +18,7 @@ def build_temp_project(tmp_path: Path) -> Path:
     for file_name in [
         "data_paths.yml",
         "flood_scoring.yml",
+        "flood_department_profiles.yml",
         "flood_vulnerability.yml",
         "confidence.yml",
         "source_priority.yml",
@@ -73,8 +74,10 @@ def test_flood_provider_handles_absence_of_coverage(tmp_path: Path) -> None:
         ),
         AssetCharacteristics(),
     )
-    assert hazard.availability == "indisponible"
-    assert detail is None
+    assert hazard.availability == "disponible"
+    assert hazard.data_status == "simulee"
+    assert hazard.source_metadata.source_name == "Profil departemental Inondation de demonstration"
+    assert detail is not None
 
 
 def test_flood_provider_handles_repository_failure(tmp_path: Path, monkeypatch) -> None:
@@ -87,9 +90,9 @@ def test_flood_provider_handles_repository_failure(tmp_path: Path, monkeypatch) 
     monkeypatch.setattr(type(provider.repository), "find_at_point", raise_lookup_error)
     hazard, detail = provider.assess(build_address(), AssetCharacteristics())
 
-    assert hazard.availability == "indisponible"
-    assert hazard.data_unavailable_reason == "duckdb spatial indisponible"
-    assert detail is None
+    assert hazard.availability == "disponible"
+    assert hazard.data_status == "simulee"
+    assert detail is not None
 
 
 def test_flood_provider_handles_calculation_failure(tmp_path: Path, monkeypatch) -> None:
@@ -109,3 +112,27 @@ def test_flood_provider_handles_calculation_failure(tmp_path: Path, monkeypatch)
     assert hazard.availability == "indisponible"
     assert "calcul flood impossible" in (hazard.data_unavailable_reason or "")
     assert detail is None
+
+
+def test_flood_provider_extends_coverage_to_department_92(tmp_path: Path) -> None:
+    root_dir = build_temp_project(tmp_path)
+    provider = FloodSpatialHazardProvider(root_dir)
+    hazard, detail = provider.assess(
+        build_address(
+            normalized_address="26 Rue Auber, 92120 Montrouge, France",
+            latitude=48.8162,
+            longitude=2.3137,
+            department_code="92",
+            city="Montrouge",
+            postcode="92120",
+            provider="IGN Geoplateforme",
+            provider_kind="ign_geoplateforme",
+        ),
+        AssetCharacteristics(),
+    )
+
+    assert hazard.availability == "disponible"
+    assert hazard.data_status == "simulee"
+    assert hazard.details is not None
+    assert hazard.details["coverage_model"] == "department_profile"
+    assert detail is not None

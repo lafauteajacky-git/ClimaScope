@@ -19,6 +19,7 @@ def build_temp_project(tmp_path: Path) -> Path:
     for file_name in [
         "data_paths.yml",
         "flood_scoring.yml",
+        "flood_department_profiles.yml",
         "flood_vulnerability.yml",
         "confidence.yml",
         "source_priority.yml",

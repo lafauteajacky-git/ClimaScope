@@ -120,6 +120,12 @@ def render_flood_detail_section(hazard: HazardAssessment) -> None:
         details.get("dominant_mechanism") or "Indisponible",
     )
 
+    if details.get("coverage_model") == "department_profile":
+        st.caption(
+            "Couverture etendue de demonstration : profil Inondation departemental simule, "
+            "utilise en l'absence de base locale detaillee."
+        )
+
     st.markdown(
         f"**Formule** : score d'alea pre-calcule "
         f"({details.get('flood_hazard_score', 'n/a')}) x multiplicateur de vulnerabilite "

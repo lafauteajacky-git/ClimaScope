@@ -39,8 +39,9 @@ if input_mode == "Mode demonstration":
     st.caption("Mode demonstration - fonctionnement hors ligne avec donnees simulees.")
 else:
     st.caption(
-        "Mode reel - geocodage IGN et RGA officiel local lorsqu'il est disponible. "
-        "Les cinq autres aleas restent simules dans cette phase."
+        "Mode reel - geocodage IGN, RGA officiel local lorsqu'il est disponible, "
+        "et module Inondation detaille ou departemental simule selon la couverture locale. "
+        "Les autres aleas restent simules dans cette phase."
     )
 
 left, right = st.columns([1.05, 0.95], gap="large")
@@ -264,7 +265,8 @@ if assessment:
         st.pydeck_chart(build_map(assessment, visible_hazards), use_container_width=True)
         st.caption(
             "Le marqueur localise l'actif. En mode reel, le polygone RGA correspond au zonage "
-            "officiel local lorsqu'il est disponible ; les autres halos restent demonstratifs."
+            "officiel local lorsqu'il est disponible ; le module Inondation utilise soit une "
+            "base locale detaillee, soit un profil departemental simule selon la couverture."
         )
 
     with side_col:
