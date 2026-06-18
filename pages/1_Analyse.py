@@ -151,9 +151,23 @@ if analyze:
     except ValueError as exc:
         st.error(str(exc))
         st.session_state["latest_assessment"] = None
+    except Exception:
+        st.error(
+            "L'analyse n'a pas pu etre finalisee dans cet environnement. "
+            "Le journal technique contient le detail de l'erreur, mais l'application "
+            "continue de fonctionner. Reessayez ou utilisez temporairement un autre cas."
+        )
+        st.session_state["latest_assessment"] = None
 
 if geocode_only:
-    ok, message, geocoded = service.geocode(address_value, mode)
+    try:
+        ok, message, geocoded = service.geocode(address_value, mode)
+    except Exception:
+        ok, message, geocoded = (
+            False,
+            "Le geocodage n'a pas pu etre finalise dans cet environnement pour le moment.",
+            None,
+        )
     if ok and geocoded is not None:
         st.session_state["latest_geocoded_address"] = geocoded
         st.session_state["latest_assessment"] = None

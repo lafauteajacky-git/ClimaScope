@@ -90,3 +90,22 @@ def test_flood_provider_handles_repository_failure(tmp_path: Path, monkeypatch) 
     assert hazard.availability == "indisponible"
     assert hazard.data_unavailable_reason == "duckdb spatial indisponible"
     assert detail is None
+
+
+def test_flood_provider_handles_calculation_failure(tmp_path: Path, monkeypatch) -> None:
+    root_dir = build_temp_project(tmp_path)
+    provider = FloodSpatialHazardProvider(root_dir)
+
+    def raise_calculation_error(_self, *_args, **_kwargs):
+        raise RuntimeError("calcul flood impossible")
+
+    monkeypatch.setattr(
+        type(provider.lookup_service),
+        "build_hazard_assessment",
+        raise_calculation_error,
+    )
+    hazard, detail = provider.assess(build_address(), AssetCharacteristics())
+
+    assert hazard.availability == "indisponible"
+    assert "calcul flood impossible" in (hazard.data_unavailable_reason or "")
+    assert detail is None
